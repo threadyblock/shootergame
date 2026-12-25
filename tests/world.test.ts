@@ -1,0 +1,100 @@
+import { expect, test } from 'vitest';
+import { PLAY_HEIGHT, RESPAWN_STEPS, START_LIVES } from '../src/config';
+import type { Action, InputState } from '../src/engine/input';
+import { lastCheckpoint, STAGE_1, terrainAt, type Stage } from '../src/game/stage';
+import { World } from '../src/game/world';
+
+const hold = (...actions: Action[]): InputState => ({
+  held: (a) => actions.includes(a),
+  pressed: () => false,
+});
+const EMPTY: Stage = { length: 100000, checkpoints: [0], terrain: [[0, 0, 0]], spawns: [] };
+/** Never triggers random enemy fire. */
+const calm = () => 0.999;
+
+function run(world: World, steps: number, input = hold()): void {
+  for (let i = 0; i < steps; i++) world.step(input);
+}
+
+test('stage data is well formed', () => {
+  const ascending = (n: number[]) => n.every((v, i) => i === 0 || v >= n[i - 1]);
+  expect(ascending(STAGE_1.spawns.map((s) => s.at))).toBe(true);
+  expect(ascending(STAGE_1.terrain.map(([d]) => d))).toBe(true);
+  expect(ascending(STAGE_1.checkpoints)).toBe(true);
+  for (let d = 0; d < STAGE_1.length; d += 10) {
+    const { floor, ceiling } = terrainAt(STAGE_1, d);
+    expect(PLAY_HEIGHT - floor - ceiling).toBeGreaterThan(60);
+  }
+});
+
+test('terrain interpolates and checkpoints resolve', () => {
+  const stage: Stage = { ...EMPTY, terrain: [[0, 0, 0], [100, 50, 20]], checkpoints: [0, 60] };
+  expect(terrainAt(stage, 50)).toEqual({ floor: 25, ceiling: 10 });
+  expect(terrainAt(stage, 999)).toEqual({ floor: 50, ceiling: 20 });
+  expect(lastCheckpoint(stage, 59)).toBe(0);
+  expect(lastCheckpoint(stage, 61)).toBe(60);
+});
+
+test('the ship stays on screen', () => {
+  const world = new World(EMPTY, calm);
+  run(world, 600, hold('left', 'up'));
+  expect(world.player.x).toBeGreaterThan(0);
+  expect(world.player.y).toBeGreaterThan(0);
+});
+
+test('wiping out a formation drops one capsule', () => {
+  const stage = { ...EMPTY, spawns: [{ at: 1, kind: 'fan' as const, y: 100, count: 3 }] };
+  const world = new World(stage, calm);
+  run(world, 5);
+  world.enemies.forEach((e) => {
+    e.x = 200;
+    world.shots.push({
+      kind: 'normal', x: 200, y: e.y, hw: 50, hh: 50, vx: 0, vy: 0, damage: 9, dead: false, struck: new Set(),
+    });
+  });
+  run(world, 1);
+  expect(world.enemies).toHaveLength(0);
+  expect(world.capsules).toHaveLength(1);
+});
+
+test('being hit costs a ship and power-ups, then returns to the checkpoint', () => {
+  const world = new World({ ...EMPTY, checkpoints: [0, 50] }, calm);
+  run(world, 200);
+  world.loadout.speed = 3;
+  world.bullets.push({ ...world.player, vx: 0, vy: 0, dead: false });
+  run(world, 1);
+  expect(world.lives).toBe(START_LIVES - 1);
+  expect(world.loadout.speed).toBe(0);
+  run(world, RESPAWN_STEPS);
+  expect(world.respawning).toBe(0);
+  expect(world.distance).toBeLessThan(55);
+});
+
+test('a shield absorbs a bullet', () => {
+  const world = new World(EMPTY, calm);
+  world.invulnerable = 0;
+  world.loadout.shield = 2;
+  world.bullets.push({ ...world.player, vx: 0, vy: 0, dead: false });
+  run(world, 1);
+  expect(world.lives).toBe(START_LIVES);
+  expect(world.loadout.shield).toBe(1);
+});
+
+test('the boss can be beaten from the front, which starts the next loop', () => {
+  const world = new World({ ...EMPTY, length: 10 }, calm);
+  world.lives = 999;
+  for (let i = 0; i < 6000 && world.loop === 0; i++) {
+    world.invulnerable = 10;
+    if (world.boss) world.player.y = world.boss.y;
+    world.step(hold('fire'));
+  }
+  expect(world.loop).toBe(1);
+  expect(world.boss).toBeUndefined();
+  expect(world.score).toBeGreaterThanOrEqual(10000);
+});
+
+test('an idle player eventually reaches game over', () => {
+  const world = new World(STAGE_1);
+  run(world, 60000);
+  expect(world.gameOver).toBe(true);
+});

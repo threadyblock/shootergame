@@ -1,0 +1,72 @@
+export type Action = 'up' | 'down' | 'left' | 'right' | 'fire' | 'power' | 'start' | 'mute';
+
+/** What the simulation sees each step. */
+export interface InputState {
+  held(action: Action): boolean;
+  /** True only on the first step after the button goes down. */
+  pressed(action: Action): boolean;
+}
+
+const KEYS: Record<string, Action> = {
+  ArrowUp: 'up', KeyW: 'up',
+  ArrowDown: 'down', KeyS: 'down',
+  ArrowLeft: 'left', KeyA: 'left',
+  ArrowRight: 'right', KeyD: 'right',
+  Space: 'fire', KeyZ: 'fire',
+  KeyX: 'power', ShiftLeft: 'power', ShiftRight: 'power',
+  Enter: 'start', KeyP: 'start', Escape: 'start',
+  KeyM: 'mute',
+};
+
+/** Standard gamepad mapping: button index -> action. */
+const PAD_BUTTONS: Record<number, Action> = {
+  0: 'fire', 1: 'power', 2: 'power', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right',
+};
+const DEADZONE = 0.35;
+
+export class Input implements InputState {
+  private keys = new Set<string>();
+  /** Key taps since the last step, so a tap shorter than one step still counts. */
+  private tapped = new Set<Action>();
+  private current = new Set<Action>();
+  private previous = new Set<Action>();
+
+  constructor(target: Window) {
+    target.addEventListener('keydown', (e) => {
+      const action = KEYS[e.code];
+      if (!action || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      if (!e.repeat) this.tapped.add(action);
+      this.keys.add(e.code);
+    });
+    target.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    target.addEventListener('blur', () => this.keys.clear());
+  }
+
+  /** Call once at the start of each simulation step. */
+  poll(): void {
+    this.previous = this.current;
+    this.current = new Set(this.tapped);
+    this.tapped.clear();
+    for (const code of this.keys) this.current.add(KEYS[code]);
+    for (const pad of navigator.getGamepads?.() ?? []) {
+      if (!pad) continue;
+      for (const [index, action] of Object.entries(PAD_BUTTONS)) {
+        if (pad.buttons[Number(index)]?.pressed) this.current.add(action);
+      }
+      const [x = 0, y = 0] = pad.axes;
+      if (x < -DEADZONE) this.current.add('left');
+      if (x > DEADZONE) this.current.add('right');
+      if (y < -DEADZONE) this.current.add('up');
+      if (y > DEADZONE) this.current.add('down');
+    }
+  }
+
+  held(action: Action): boolean {
+    return this.current.has(action);
+  }
+
+  pressed(action: Action): boolean {
+    return this.current.has(action) && !this.previous.has(action);
+  }
+}
