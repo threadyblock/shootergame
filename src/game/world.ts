@@ -7,7 +7,7 @@ import { JUICE, produceFor } from './produce';
 import { lastCheckpoint, terrainAt, type Spawn, type Stage } from './stage';
 import {
   overlaps, type Boss, type Box, type Bullet, type Enemy, type EnemyKind,
-  type Particle, type Shot, type SoundName, type Squad, type Token,
+  type Particle, type Puff, type Shot, type SoundName, type Squad, type Token,
 } from './types';
 
 const PIGLET_SPACING = 14;
@@ -43,6 +43,7 @@ export class World {
   enemies: Enemy[] = [];
   tokens: Token[] = [];
   particles: Particle[] = [];
+  puffs: Puff[] = [];
   boss?: Boss;
 
   distance = 0;
@@ -60,6 +61,7 @@ export class World {
   private nextSpawn = 0;
   private fireCooldown = 0;
   private ringCooldown = 0;
+  private nextToot = 120;
   private nextExtraLife = EXTRA_LIFE_EVERY;
 
   constructor(readonly stage: Stage, private random: () => number = Math.random) {
@@ -81,6 +83,7 @@ export class World {
     this.updateBullets();
     this.updateTokens();
     this.updateParticles();
+    this.updatePuffs();
     if (this.respawning === 0) this.checkPlayerHit();
     this.removeDead();
   }
@@ -123,6 +126,14 @@ export class World {
 
     if (input.pressed('power') && activatePowerUp(this.loadout)) this.sounds.push('power');
 
+    // A gentle trail, with a proper toot every few seconds.
+    if (this.tick % 22 === 0) this.puff(1, 3);
+    if (--this.nextToot <= 0) {
+      this.nextToot = 200 + this.random() * 260;
+      this.puff(4, 5);
+      this.sounds.push('toot');
+    }
+
     this.fireCooldown--;
     this.ringCooldown--;
     if (!input.held('fire')) return;
@@ -161,7 +172,8 @@ export class World {
         c.dead = true;
         collectToken(this.loadout);
         this.addScore(500);
-        this.sounds.push('token');
+        this.sounds.push('token', 'blast');
+        this.puff(14, 9);
       }
     }
     if (this.invulnerable > 0) return;
@@ -433,6 +445,32 @@ export class World {
         life: 12 + this.random() * 20,
       });
     }
+  }
+
+  /** Let one rip behind the pig. Purely for show: it doesn't hurt anything. */
+  private puff(count: number, size: number): void {
+    for (let i = 0; i < count; i++) {
+      this.puffs.push({
+        x: this.player.x - 15,
+        y: this.player.y + 2 + (this.random() - 0.5) * size,
+        vx: -0.5 - this.random() * size * 0.25,
+        vy: (this.random() - 0.5) * size * 0.16,
+        size: size * (0.6 + this.random() * 0.6),
+        age: 0,
+        life: 35 + this.random() * 30,
+      });
+    }
+  }
+
+  private updatePuffs(): void {
+    for (const p of this.puffs) {
+      p.age++;
+      p.x += p.vx;
+      p.y += p.vy - 0.1;
+      p.vx *= 0.97;
+      p.vy *= 0.97;
+    }
+    this.puffs = this.puffs.filter((p) => p.age < p.life);
   }
 
   private addScore(points: number): void {

@@ -62,6 +62,7 @@ const game = new Game(input, audio);
 addEventListener('blur', () => game.pause());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) game.pause();
+  audio.setHidden(document.hidden);
 });
 
 function step(): void {
@@ -70,6 +71,7 @@ function step(): void {
   touch.sync({
     playing: game.screen === 'playing',
     power,
+    muted: audio.muted,
     ready: power !== undefined && isAvailable(loadout, power),
   });
   game.step();

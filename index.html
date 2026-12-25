@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Shootergame</title>
+    <title>Fart Fest 2000!!!</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐷</text></svg>" />
     <style>
       html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
@@ -20,15 +20,17 @@
 
       [hidden] { display: none !important; }
       #touch div { position: fixed; box-sizing: border-box; font: bold 12px ui-monospace, Menlo, Consolas, monospace; }
-      #power, #pause {
+      #power, #pause, #mute {
         display: grid; place-items: center; border-radius: 50%; touch-action: none;
         color: #a9b8e8; background: rgba(29, 39, 71, 0.6); border: 2px solid rgba(169, 184, 232, 0.5);
       }
       /* Raised to stay clear of the host's badge in the bottom corner. */
       #power { width: 76px; height: 76px; right: max(8px, env(safe-area-inset-right)); bottom: 84px; }
       #power.ready { color: #05060f; background: #ffb02e; border-color: #ffe07a; }
-      #power:active, #pause:active { filter: brightness(1.4); }
+      #power:active, #pause:active, #mute:active { filter: brightness(1.4); }
       #pause { width: 44px; height: 44px; right: max(8px, env(safe-area-inset-right)); top: max(36px, env(safe-area-inset-top)); }
+      #mute { width: 44px; height: 44px; right: max(8px, env(safe-area-inset-right)); top: calc(max(36px, env(safe-area-inset-top)) + 52px); font-size: 18px; }
+      #mute.off { opacity: 0.55; text-decoration: line-through; }
       #stick { left: 0; top: 0; pointer-events: none; }
       #ring, #knob { border-radius: 50%; }
       #ring { width: 104px; height: 104px; margin: -52px; border: 2px solid rgba(169, 184, 232, 0.4); }
@@ -40,6 +42,7 @@
     <div id="touch" hidden>
       <div id="stick" hidden><div id="ring"></div><div id="knob"></div></div>
       <div id="pause" role="button" aria-label="Pause">II</div>
+      <div id="mute" role="button" aria-label="Sound on or off">♪</div>
       <div id="power" role="button" aria-label="Activate power-up">POWER</div>
     </div>
     <script type="module" src="/src/main.ts"></script>

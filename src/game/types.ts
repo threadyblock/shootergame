@@ -1,7 +1,7 @@
 import type { Produce } from './produce';
 
 export type SoundName =
-  | 'shot' | 'spit' | 'hit' | 'explode' | 'token' | 'power' | 'death' | 'clear';
+  | 'shot' | 'spit' | 'hit' | 'explode' | 'token' | 'power' | 'death' | 'clear' | 'toot' | 'blast';
 
 /** Axis-aligned box: centre position plus half extents. */
 export interface Box { x: number; y: number; hw: number; hh: number }
@@ -39,6 +39,9 @@ export interface Squad { size: number; killed: number }
 export interface Token extends Box { dead: boolean }
 
 export interface Boss extends Box { hp: number; plates: number[]; age: number }
+
+/** A drifting cloud of fart. */
+export interface Puff { x: number; y: number; vx: number; vy: number; size: number; age: number; life: number }
 
 export interface Particle { x: number; y: number; vx: number; vy: number; life: number; color: string }
 

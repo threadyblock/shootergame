@@ -21,7 +21,7 @@ npm run build    # type-check and build to dist/
 | Fire (hold) | Space / Z | A | Automatic |
 | Activate power-up | X / Shift | B / X | Round button |
 | Start / pause | Enter / P / Esc | Start | Tap / pause button |
-| Mute | M | | |
+| Sound on / off | M | | ♪ button |
 
 ## How it plays
 
@@ -29,6 +29,7 @@ npm run build    # type-check and build to dist/
 - Pineapples, and formations you wipe out completely, drop star tokens.
 - Every token upgrades your burger: plain, then bacon, then bacon and cheese, then loaded with vegetables, and finally loaded with french fries flying out at 45 degrees.
 - Tokens also move the highlight along the power meter: speed, rings (onion rings that roll along the ground), piglet (a helper that copies your weapons) and shield. Press the power-up button to buy the highlighted one.
+- The pig farts as it flies, and lets out a big one with every token. It's just for show.
 - The shield absorbs five hits, but not terrain.
 - Losing a pig costs all upgrades and returns you to the last checkpoint.
 - The boss is a giant pumpkin: throw burgers into its mouth to break its teeth, then put out the candle. The stage then repeats, harder.
@@ -39,7 +40,7 @@ npm run build    # type-check and build to dist/
 | --- | --- |
 | `src/main.ts` | Canvas setup and wiring |
 | `src/config.ts` | Resolution, scroll speed, lives |
-| `src/engine/` | Fixed-timestep loop, keyboard/gamepad/touch input, screen layout, synth audio |
+| `src/engine/` | Fixed-timestep loop, keyboard/gamepad/touch input, screen layout, synthesised sound effects and music (`song.ts` is the tune) |
 | `src/game/game.ts` | Title, playing, paused and game-over screens |
 | `src/game/world.ts` | The simulation: player, enemies, boss, collisions |
 | `src/game/stage.ts` | Level data: terrain, enemy waves, checkpoints |
@@ -55,6 +56,4 @@ The simulation doesn't touch the DOM, so the tests run it headlessly. To change 
 ## Ideas for next steps
 
 - More stages, each with its own boss and enemies
-- Music and richer sound effects
 - Difficulty and balance tuning
-- Online play link via GitHub Pages

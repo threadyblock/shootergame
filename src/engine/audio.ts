@@ -1,43 +1,97 @@
 import type { SoundName } from '../game/types';
+import { SONG, STEP_SECONDS } from './song';
+import { fart, playNote, tone } from './synth';
 
-interface Tone { type: OscillatorType; from: number; to: number; length: number; gain: number }
+type Effect = (ctx: BaseAudioContext, out: AudioNode, at: number) => void;
 
-/** Placeholder synth effects, so the project needs no audio assets yet. */
-const TONES: Record<SoundName, Tone> = {
-  shot: { type: 'square', from: 880, to: 440, length: 0.06, gain: 0.03 },
-  spit: { type: 'sawtooth', from: 1400, to: 500, length: 0.12, gain: 0.03 },
-  hit: { type: 'square', from: 220, to: 180, length: 0.04, gain: 0.04 },
-  explode: { type: 'sawtooth', from: 200, to: 40, length: 0.2, gain: 0.07 },
-  token: { type: 'square', from: 520, to: 1040, length: 0.12, gain: 0.05 },
-  power: { type: 'triangle', from: 440, to: 1760, length: 0.25, gain: 0.12 },
-  death: { type: 'sawtooth', from: 440, to: 30, length: 0.7, gain: 0.1 },
-  clear: { type: 'triangle', from: 330, to: 1320, length: 0.8, gain: 0.12 },
+const sweep = (type: OscillatorType, from: number, to: number, length: number, gain: number): Effect =>
+  (ctx, out, at) => tone(ctx, out, at, type, from, to, length, gain);
+
+const EFFECTS: Record<SoundName, Effect> = {
+  shot: sweep('square', 880, 440, 0.06, 0.02),
+  spit: sweep('sawtooth', 1400, 500, 0.12, 0.03),
+  hit: sweep('square', 220, 180, 0.04, 0.04),
+  explode: sweep('sawtooth', 200, 40, 0.2, 0.07),
+  token: sweep('square', 520, 1040, 0.12, 0.05),
+  power: sweep('triangle', 440, 1760, 0.25, 0.12),
+  death: sweep('sawtooth', 440, 30, 0.7, 0.1),
+  clear: sweep('triangle', 330, 1320, 0.8, 0.12),
+  toot: (ctx, out, at) => fart(ctx, out, at, 0.18 + Math.random() * 0.2, 0.16),
+  blast: (ctx, out, at) => fart(ctx, out, at, 0.7 + Math.random() * 0.4, 0.34),
 };
 
+const MUSIC_VOLUME = 0.5;
+/** How far ahead notes are queued, so a busy frame can't make the music stutter. */
+const LOOKAHEAD = 0.25;
+const MUTE_KEY = 'shootergame.muted';
+
+function loadMuted(): boolean {
+  try {
+    return localStorage.getItem(MUTE_KEY) === 'yes';
+  } catch {
+    return false; // Storage can be blocked, e.g. in private windows.
+  }
+}
+
 export class Audio {
-  muted = false;
-  private context?: AudioContext;
+  muted = loadMuted();
+  private output?: { ctx: AudioContext; master: GainNode; music: GainNode };
+  private musicOn = false;
+  private step = 0;
+  private nextStepAt = 0;
 
   /** Browsers only allow audio after a user gesture, so call this from one. */
   unlock(): void {
-    this.context ??= new AudioContext();
-    void this.context.resume();
+    if (!this.output) {
+      const ctx = new AudioContext();
+      const master = ctx.createGain();
+      master.gain.value = this.muted ? 0 : 1;
+      master.connect(ctx.destination);
+      const music = ctx.createGain();
+      music.gain.value = MUSIC_VOLUME;
+      music.connect(master);
+      this.output = { ctx, master, music };
+    }
+    if (!document.hidden) void this.output.ctx.resume();
+  }
+
+  /** Silence everything while the page is in the background. */
+  setHidden(hidden: boolean): void {
+    if (hidden) void this.output?.ctx.suspend();
+    else void this.output?.ctx.resume();
+  }
+
+  toggleMute(): void {
+    this.muted = !this.muted;
+    if (this.output) this.output.master.gain.setTargetAtTime(this.muted ? 0 : 1, this.output.ctx.currentTime, 0.02);
+    try {
+      localStorage.setItem(MUTE_KEY, this.muted ? 'yes' : 'no');
+    } catch {
+      // The setting just won't be remembered.
+    }
   }
 
   play(name: SoundName): void {
-    const ctx = this.context;
-    if (!ctx || this.muted || ctx.state !== 'running') return;
-    const { type, from, to, length, gain } = TONES[name];
+    if (!this.output || this.output.ctx.state !== 'running') return;
+    EFFECTS[name](this.output.ctx, this.output.master, this.output.ctx.currentTime);
+  }
+
+  /** Call every step with whether the music should be playing. It resumes where it left off. */
+  updateMusic(on: boolean): void {
+    if (!this.output || this.output.ctx.state !== 'running') return;
+    const { ctx, music } = this.output;
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const amp = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(from, now);
-    osc.frequency.exponentialRampToValueAtTime(to, now + length);
-    amp.gain.setValueAtTime(gain, now);
-    amp.gain.exponentialRampToValueAtTime(0.0001, now + length);
-    osc.connect(amp).connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + length);
+    if (on !== this.musicOn) {
+      this.musicOn = on;
+      music.gain.setTargetAtTime(on ? MUSIC_VOLUME : 0, now, 0.03);
+    }
+    if (!on) return;
+    // Also skips forward after a long stall instead of playing the backlog at once.
+    if (this.nextStepAt < now) this.nextStepAt = now + 0.05;
+    while (this.nextStepAt < now + LOOKAHEAD) {
+      for (const note of SONG[this.step]) playNote(ctx, music, this.nextStepAt, note);
+      this.step = (this.step + 1) % SONG.length;
+      this.nextStepAt += STEP_SECONDS;
+    }
   }
 }

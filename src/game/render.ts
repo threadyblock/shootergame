@@ -55,6 +55,15 @@ function drawTerrain(ctx: Ctx, world: World): void {
   edge('bottom', PLAY_HEIGHT);
 }
 
+function drawPuffs(ctx: Ctx, world: World): void {
+  for (const p of world.puffs) {
+    const t = p.age / p.life;
+    ctx.globalAlpha = 0.75 * (1 - t);
+    stamp(ctx, ART.puff, p.x, p.y, (p.size / 10) * (0.5 + t), t);
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawPlayer(ctx: Ctx, world: World): void {
   const { player, loadout, tick } = world;
   world.piglets().forEach((p, i) => drawPig(ctx, p.x, p.y, tick + i * 7, 0.55));
@@ -120,6 +129,7 @@ export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
     else if (s.kind === 'fry') stamp(ctx, ART.fry, s.x, s.y, 1, Math.atan2(s.vy, s.vx));
     else stamp(ctx, ART.ring, s.x, s.y, 1, s.x * 0.2);
   }
+  drawPuffs(ctx, world);
   if (world.respawning === 0 && !world.gameOver) drawPlayer(ctx, world);
   for (const b of world.bullets) stamp(ctx, b.hw > 4 ? ART.bigSeed : ART.seed, b.x, b.y);
   for (const p of world.particles) {

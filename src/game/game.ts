@@ -47,7 +47,8 @@ export class Game {
     const { input } = this;
     input.poll();
     this.tick++;
-    if (input.pressed('mute')) this.audio.muted = !this.audio.muted;
+    if (input.pressed('mute')) this.audio.toggleMute();
+    this.audio.updateMusic(this.screen !== 'paused');
 
     switch (this.screen) {
       case 'title':

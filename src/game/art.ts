@@ -306,6 +306,14 @@ const seed = (rx: number, ry: number): Drawing => (c) => {
   oval(c, '#ffffff', -rx * 0.3, -ry * 0.3, rx * 0.35, ry * 0.25, false);
 };
 
+const puff: Drawing = (c) => {
+  const lobes: [number, number, number][] = [[-4.4, 1.6, 4], [4.4, 1.8, 3.8], [-1.6, -2.8, 4.4], [3, -2, 3.8], [0, 2.6, 4.4]];
+  c.strokeStyle = '#4c8a1c';
+  for (const [x, y, r] of lobes) oval(c, '#a6e34a', x, y, r);
+  for (const [x, y, r] of lobes) oval(c, '#b9ef5e', x, y, r - 0.6, r - 0.6, false);
+  oval(c, '#e2ffa0', -2.4, -4, 1.6, 1, false, -0.4);
+};
+
 export const ART = {
   pig: { up: sprite(42, 36, pig('up')), down: sprite(42, 36, pig('down')) },
   burgers: BURGERS.map((_, level) => sprite(20, 24, burger(level))),
@@ -313,6 +321,7 @@ export const ART = {
   ring: sprite(12, 12, ring),
   token: sprite(18, 18, token),
   seed: sprite(8, 8, seed(2.7, 2.7)),
+  puff: sprite(20, 18, puff),
   bigSeed: sprite(16, 9, seed(6.6, 3.2)),
   produce: Object.fromEntries(
     Object.entries(PRODUCE).map(([name, [w, h, draw]]) => [name, sprite(w, h, draw)]),

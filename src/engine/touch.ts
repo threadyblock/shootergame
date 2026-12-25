@@ -23,6 +23,7 @@ export interface TouchView {
   power?: string;
   /** Whether the highlighted power-up can be bought. */
   ready: boolean;
+  muted: boolean;
 }
 
 /**
@@ -36,11 +37,13 @@ export class TouchControls {
   private ring = document.querySelector<HTMLElement>('#stick')!;
   private knob = document.querySelector<HTMLElement>('#knob')!;
   private powerButton = document.querySelector<HTMLElement>('#power')!;
+  private muteButton = document.querySelector<HTMLElement>('#mute')!;
 
   constructor(private input: Input) {
     input.touch = matchMedia('(pointer: coarse)').matches;
     this.bindButton(this.powerButton, 'power');
     this.bindButton(document.querySelector<HTMLElement>('#pause')!, 'start');
+    this.bindButton(this.muteButton, 'mute');
 
     addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch') return;
@@ -69,7 +72,7 @@ export class TouchControls {
   }
 
   /** Bring the buttons and automatic fire in line with the game. Call before each step. */
-  sync({ playing, power, ready }: TouchView): void {
+  sync({ playing, power, ready, muted }: TouchView): void {
     this.playing = playing;
     if (!playing && this.stick) this.releaseStick();
     const active = playing && this.input.touch;
@@ -79,6 +82,7 @@ export class TouchControls {
     const label = (power ?? 'power').toUpperCase();
     if (this.powerButton.textContent !== label) this.powerButton.textContent = label;
     this.powerButton.classList.toggle('ready', ready);
+    this.muteButton.classList.toggle('off', muted);
   }
 
   private bindButton(button: HTMLElement, action: Action): void {
