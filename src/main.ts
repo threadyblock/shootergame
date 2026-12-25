@@ -36,7 +36,7 @@ function resize(): void {
   canvas.width = Math.round(WIDTH * scale);
   canvas.height = Math.round(HEIGHT * scale);
   ctx.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingQuality = 'high';
 }
 addEventListener('resize', resize);
 

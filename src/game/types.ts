@@ -1,17 +1,19 @@
+import type { Produce } from './produce';
+
 export type SoundName =
-  | 'shot' | 'laser' | 'hit' | 'explode' | 'capsule' | 'power' | 'death' | 'clear';
+  | 'shot' | 'spit' | 'hit' | 'explode' | 'token' | 'power' | 'death' | 'clear';
 
 /** Axis-aligned box: centre position plus half extents. */
 export interface Box { x: number; y: number; hw: number; hh: number }
 
 export interface Shot extends Box {
-  kind: 'normal' | 'double' | 'laser' | 'missile';
+  kind: 'burger' | 'fry' | 'ring';
+  /** Burger level that fired it, which decides the toppings drawn. */
+  level: number;
   vx: number;
   vy: number;
   damage: number;
   dead: boolean;
-  /** Enemies already struck, so a piercing laser damages each one only once. */
-  struck: Set<Enemy>;
 }
 
 export interface Bullet extends Box { vx: number; vy: number; dead: boolean }
@@ -20,6 +22,7 @@ export type EnemyKind = 'fan' | 'rusher' | 'carrier' | 'turret';
 
 export interface Enemy extends Box {
   kind: EnemyKind;
+  produce: Produce;
   hp: number;
   age: number;
   baseY: number;
@@ -30,10 +33,10 @@ export interface Enemy extends Box {
   squad?: Squad;
 }
 
-/** A formation: destroying every member drops a capsule. */
+/** A formation: destroying every member drops a token. */
 export interface Squad { size: number; killed: number }
 
-export interface Capsule extends Box { dead: boolean }
+export interface Token extends Box { dead: boolean }
 
 export interface Boss extends Box { hp: number; plates: number[]; age: number }
 

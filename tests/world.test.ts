@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { PLAY_HEIGHT, RESPAWN_STEPS, START_LIVES } from '../src/config';
 import type { Action, InputState } from '../src/engine/input';
+import { BURGERS } from '../src/game/powerups';
 import { lastCheckpoint, STAGE_1, terrainAt, type Stage } from '../src/game/stage';
 import { World } from '../src/game/world';
 
@@ -35,29 +36,29 @@ test('terrain interpolates and checkpoints resolve', () => {
   expect(lastCheckpoint(stage, 61)).toBe(60);
 });
 
-test('the ship stays on screen', () => {
+test('the pig stays on screen', () => {
   const world = new World(EMPTY, calm);
   run(world, 600, hold('left', 'up'));
   expect(world.player.x).toBeGreaterThan(0);
   expect(world.player.y).toBeGreaterThan(0);
 });
 
-test('wiping out a formation drops one capsule', () => {
+test('wiping out a formation drops one token', () => {
   const stage = { ...EMPTY, spawns: [{ at: 1, kind: 'fan' as const, y: 100, count: 3 }] };
   const world = new World(stage, calm);
   run(world, 5);
   world.enemies.forEach((e) => {
     e.x = 200;
     world.shots.push({
-      kind: 'normal', x: 200, y: e.y, hw: 50, hh: 50, vx: 0, vy: 0, damage: 9, dead: false, struck: new Set(),
+      kind: 'burger', level: 0, x: 200, y: e.y, hw: 50, hh: 50, vx: 0, vy: 0, damage: 9, dead: false,
     });
   });
   run(world, 1);
   expect(world.enemies).toHaveLength(0);
-  expect(world.capsules).toHaveLength(1);
+  expect(world.tokens).toHaveLength(1);
 });
 
-test('being hit costs a ship and power-ups, then returns to the checkpoint', () => {
+test('being hit costs a life and power-ups, then returns to the checkpoint', () => {
   const world = new World({ ...EMPTY, checkpoints: [0, 50] }, calm);
   run(world, 200);
   world.loadout.speed = 3;
@@ -97,4 +98,23 @@ test('an idle player eventually reaches game over', () => {
   const world = new World(STAGE_1);
   run(world, 60000);
   expect(world.gameOver).toBe(true);
+});
+
+test('only the last burger level adds fries, at 45 degrees either side', () => {
+  for (const level of BURGERS.keys()) {
+    const world = new World(EMPTY, calm);
+    world.loadout.burger = level;
+    run(world, 1, hold('fire'));
+    const fries = world.shots.filter((s) => s.kind === 'fry');
+    expect(world.shots.filter((s) => s.kind === 'burger')).toHaveLength(1);
+    expect(fries.map((f) => f.vy / f.vx)).toEqual(level === BURGERS.length - 1 ? [-1, 1] : []);
+  }
+});
+
+test('touching a token upgrades the burger', () => {
+  const world = new World(EMPTY, calm);
+  world.tokens.push({ ...world.player, dead: false });
+  run(world, 1);
+  expect(world.loadout.burger).toBe(1);
+  expect(world.tokens).toHaveLength(0);
 });

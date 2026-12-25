@@ -1,6 +1,6 @@
 # Shootergame
 
-A side-scrolling space shooter for the browser, in the spirit of *Gradius*. TypeScript and Canvas 2D, with no game engine and no runtime dependencies. All art and sound is generated in code.
+A side-scrolling shooter for the browser, in the spirit of *Gradius*, starring a flying pig. TypeScript and Canvas 2D, with no game engine and no runtime dependencies. All art and sound is generated in code.
 
 ## Run it
 
@@ -25,11 +25,13 @@ npm run build    # type-check and build to dist/
 
 ## How it plays
 
-- Red carriers, and formations you wipe out completely, drop capsules.
-- Each capsule moves the highlight along the power meter: speed, missile, double, laser, option, shield. Press the power-up button to buy the highlighted one.
-- Options trail your ship and copy its weapons. The shield absorbs five hits, but not terrain.
-- Losing a ship costs all power-ups and returns you to the last checkpoint.
-- The boss is only vulnerable down its central channel: break the plates, then hit the core. The stage then repeats, harder.
+- You are a flying pig throwing hamburgers at grumpy fruit and vegetables.
+- Pineapples, and formations you wipe out completely, drop star tokens.
+- Every token upgrades your burger: plain, then bacon, then bacon and cheese, then loaded with vegetables, and finally loaded with french fries flying out at 45 degrees.
+- Tokens also move the highlight along the power meter: speed, rings (onion rings that roll along the ground), piglet (a helper that copies your weapons) and shield. Press the power-up button to buy the highlighted one.
+- The shield absorbs five hits, but not terrain.
+- Losing a pig costs all upgrades and returns you to the last checkpoint.
+- The boss is a giant pumpkin: throw burgers into its mouth to break its teeth, then put out the candle. The stage then repeats, harder.
 
 ## Code layout
 
@@ -42,7 +44,10 @@ npm run build    # type-check and build to dist/
 | `src/game/world.ts` | The simulation: player, enemies, boss, collisions |
 | `src/game/stage.ts` | Level data: terrain, enemy waves, checkpoints |
 | `src/game/powerups.ts` | Power meter rules |
-| `src/game/render.ts`, `sprites.ts` | Drawing and pixel art |
+| `src/game/produce.ts` | Which fruit or vegetable each enemy is |
+| `src/game/art.ts` | Cartoon characters and food |
+| `src/game/background.ts` | The sunset |
+| `src/game/render.ts` | Puts the scene and HUD together |
 
 The simulation doesn't touch the DOM, so the tests run it headlessly. To change the level, edit `STAGE_1` in `stage.ts`.
 

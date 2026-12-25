@@ -6,7 +6,7 @@ export interface Spawn {
   kind: EnemyKind;
   /** Height for flying enemies; ignored by turrets. */
   y?: number;
-  /** Formation size. Groups of two or more drop a capsule when wiped out. */
+  /** Formation size. Groups of two or more drop a token when wiped out. */
   count?: number;
   onCeiling?: boolean;
 }

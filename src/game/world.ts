@@ -2,45 +2,46 @@ import {
   INVULNERABLE_STEPS, PLAY_HEIGHT, RESPAWN_STEPS, SCROLL_SPEED, START_LIVES, WIDTH,
 } from '../config';
 import type { InputState } from '../engine/input';
-import { activatePowerUp, collectCapsule, newLoadout } from './powerups';
+import { activatePowerUp, BURGERS, collectToken, newLoadout } from './powerups';
+import { JUICE, produceFor } from './produce';
 import { lastCheckpoint, terrainAt, type Spawn, type Stage } from './stage';
 import {
-  overlaps, type Boss, type Box, type Bullet, type Capsule, type Enemy, type EnemyKind,
-  type Particle, type Shot, type SoundName, type Squad,
+  overlaps, type Boss, type Box, type Bullet, type Enemy, type EnemyKind,
+  type Particle, type Shot, type SoundName, type Squad, type Token,
 } from './types';
 
-const OPTION_SPACING = 14;
+const PIGLET_SPACING = 14;
 const SPAWN_X = WIDTH + 16;
 const EXTRA_LIFE_EVERY = 20000;
 
 const ENEMY_STATS: Record<EnemyKind, { hp: number; hw: number; hh: number; score: number }> = {
-  fan: { hp: 1, hw: 6, hh: 6, score: 100 },
-  rusher: { hp: 1, hw: 7, hh: 5, score: 150 },
-  carrier: { hp: 2, hw: 7, hh: 6, score: 200 },
-  turret: { hp: 2, hw: 7, hh: 5, score: 200 },
+  fan: { hp: 1, hw: 7, hh: 7, score: 100 },
+  rusher: { hp: 1, hw: 8, hh: 5, score: 150 },
+  carrier: { hp: 2, hw: 7, hh: 9, score: 200 },
+  turret: { hp: 2, hw: 7, hh: 8, score: 200 },
 };
 
-export const BOSS_CORE_HP = 24;
+export const BOSS_CORE_HP = 36;
 const BOSS_PLATE_HP = 5;
 /** Horizontal offsets, from the boss centre, of the plates shielding the core. */
 export const BOSS_PLATE_X = [-26, -18, -10];
 /** Half height of the channel leading to the core. */
-export const BOSS_CHANNEL = 6;
+export const BOSS_CHANNEL = 9;
 
 /**
  * The whole game simulation. It has no DOM, canvas or audio dependencies, so it can be
  * stepped headlessly in tests; the renderer reads its state and `sounds` is drained by the shell.
  */
 export class World {
-  /** Drawn position of the ship, plus its deliberately small hitbox. */
-  player: Box = { x: 60, y: PLAY_HEIGHT / 2, hw: 6, hh: 3 };
+  /** The pig's position, plus a hitbox deliberately smaller than the drawing. */
+  player: Box = { x: 60, y: PLAY_HEIGHT / 2, hw: 7, hh: 5 };
   loadout = newLoadout();
-  /** Recent ship positions, newest first. Options follow this path. */
+  /** Recent pig positions, newest first. Piglets follow this path. */
   trail: { x: number; y: number }[] = [];
   shots: Shot[] = [];
   bullets: Bullet[] = [];
   enemies: Enemy[] = [];
-  capsules: Capsule[] = [];
+  tokens: Token[] = [];
   particles: Particle[] = [];
   boss?: Boss;
 
@@ -50,7 +51,7 @@ export class World {
   /** Times the stage has been cleared; raises enemy fire rate and bullet speed. */
   loop = 0;
   invulnerable = INVULNERABLE_STEPS;
-  /** Steps until the ship returns, or 0 while it is alive. */
+  /** Steps until the pig returns, or 0 while it is alive. */
   respawning = 0;
   gameOver = false;
   tick = 0;
@@ -58,7 +59,7 @@ export class World {
 
   private nextSpawn = 0;
   private fireCooldown = 0;
-  private missileCooldown = 0;
+  private ringCooldown = 0;
   private nextExtraLife = EXTRA_LIFE_EVERY;
 
   constructor(readonly stage: Stage, private random: () => number = Math.random) {
@@ -78,17 +79,17 @@ export class World {
     this.updateEnemies();
     this.updateBoss();
     this.updateBullets();
-    this.updateCapsules();
+    this.updateTokens();
     this.updateParticles();
     if (this.respawning === 0) this.checkPlayerHit();
     this.removeDead();
   }
 
-  /** Positions of the active options. */
-  options(): { x: number; y: number }[] {
+  /** Positions of the active piglets. */
+  piglets(): { x: number; y: number }[] {
     return Array.from(
-      { length: this.loadout.options },
-      (_, i) => this.trail[(i + 1) * OPTION_SPACING] ?? this.player,
+      { length: this.loadout.piglets },
+      (_, i) => this.trail[(i + 1) * PIGLET_SPACING] ?? this.player,
     );
   }
 
@@ -110,12 +111,12 @@ export class World {
       dy *= Math.SQRT1_2;
     }
     const speed = 1.3 + this.loadout.speed * 0.45;
-    const x = Math.min(WIDTH - 12, Math.max(12, p.x + dx * speed));
-    const y = Math.min(PLAY_HEIGHT - 4, Math.max(4, p.y + dy * speed));
+    const x = Math.min(WIDTH - 18, Math.max(18, p.x + dx * speed));
+    const y = Math.min(PLAY_HEIGHT - 12, Math.max(12, p.y + dy * speed));
     if (x !== p.x || y !== p.y) {
       p.x = x;
       p.y = y;
-      // Recorded only while moving, so options hold formation when the ship stops.
+      // Recorded only while moving, so piglets hold formation when the pig stops.
       this.trail.unshift({ x, y });
       this.trail.pop();
     }
@@ -123,44 +124,44 @@ export class World {
     if (input.pressed('power') && activatePowerUp(this.loadout)) this.sounds.push('power');
 
     this.fireCooldown--;
-    this.missileCooldown--;
+    this.ringCooldown--;
     if (!input.held('fire')) return;
-    const muzzles = [p, ...this.options()];
+    const throwers = [p, ...this.piglets()];
     if (this.fireCooldown <= 0) {
-      const { weapon } = this.loadout;
-      this.fireCooldown = weapon === 'laser' ? 16 : 9;
-      this.sounds.push(weapon === 'laser' ? 'laser' : 'shot');
-      for (const m of muzzles) {
-        if (weapon === 'laser') {
-          this.addShot({ kind: 'laser', x: m.x + 20, y: m.y, hw: 14, hh: 1.5, vx: 9, vy: 0, damage: 2 });
-        } else {
-          this.addShot({ kind: 'normal', x: m.x + 10, y: m.y, hw: 4, hh: 1.5, vx: 6, vy: 0, damage: 1 });
-          if (weapon === 'double') {
-            this.addShot({ kind: 'double', x: m.x + 6, y: m.y - 3, hw: 3, hh: 3, vx: 4.2, vy: -4.2, damage: 1 });
-          }
+      const { damage, cooldown, hw, hh, fries } = BURGERS[this.loadout.burger];
+      this.fireCooldown = cooldown;
+      this.sounds.push('shot');
+      for (const t of throwers) {
+        const x = t.x + 14;
+        this.addShot({ kind: 'burger', x, y: t.y, hw, hh, vx: 5, vy: 0, damage });
+        if (!fries) continue;
+        for (const direction of [-1, 1]) {
+          this.addShot({
+            kind: 'fry', x, y: t.y + direction * 5, hw: 4, hh: 4, vx: 3.8, vy: 3.8 * direction, damage: 1.5,
+          });
         }
       }
     }
-    if (this.loadout.missile && this.missileCooldown <= 0) {
-      this.missileCooldown = 40;
-      for (const m of muzzles) {
-        this.addShot({ kind: 'missile', x: m.x, y: m.y + 4, hw: 3, hh: 2, vx: 1.6, vy: 2.2, damage: 2 });
+    if (this.loadout.rings && this.ringCooldown <= 0) {
+      this.ringCooldown = 40;
+      for (const t of throwers) {
+        this.addShot({ kind: 'ring', x: t.x, y: t.y + 6, hw: 4, hh: 4, vx: 1.6, vy: 2.2, damage: 2 });
       }
     }
   }
 
-  private addShot(shot: Omit<Shot, 'dead' | 'struck'>): void {
-    this.shots.push({ ...shot, dead: false, struck: new Set() });
+  private addShot(shot: Omit<Shot, 'dead' | 'level'>): void {
+    this.shots.push({ ...shot, level: this.loadout.burger, dead: false });
   }
 
   private checkPlayerHit(): void {
     const p = this.player;
-    for (const c of this.capsules) {
-      if (!c.dead && overlaps({ ...p, hw: 11, hh: 8 }, c)) {
+    for (const c of this.tokens) {
+      if (!c.dead && overlaps({ ...p, hw: 14, hh: 11 }, c)) {
         c.dead = true;
-        collectCapsule(this.loadout);
+        collectToken(this.loadout);
         this.addScore(500);
-        this.sounds.push('capsule');
+        this.sounds.push('token');
       }
     }
     if (this.invulnerable > 0) return;
@@ -171,7 +172,7 @@ export class World {
       return;
     }
     const shielded = this.loadout.shield > 0;
-    const hull = shielded ? { ...p, hw: 12, hh: 9 } : p;
+    const hull = shielded ? { ...p, hw: 15, hh: 12 } : p;
     for (const threat of [...this.bullets, ...this.enemies] as (Bullet | Enemy)[]) {
       if (threat.dead || !overlaps(hull, threat)) continue;
       if (this.loadout.shield > 0) {
@@ -187,7 +188,7 @@ export class World {
   }
 
   private killPlayer(): void {
-    this.explode(this.player.x, this.player.y, 40, '#ffd27a');
+    this.explode(this.player.x, this.player.y, 40, '#ff9ecb');
     this.sounds.push('death');
     this.loadout = newLoadout();
     this.lives--;
@@ -211,13 +212,13 @@ export class World {
     this.shots = [];
     this.bullets = [];
     this.enemies = [];
-    this.capsules = [];
+    this.tokens = [];
     this.boss = undefined;
   }
 
   private resetTrail(): void {
     const { x, y } = this.player;
-    this.trail = Array.from({ length: OPTION_SPACING * 4 + 1 }, () => ({ x, y }));
+    this.trail = Array.from({ length: PIGLET_SPACING * 4 + 1 }, () => ({ x, y }));
   }
 
   // --- stage ---
@@ -243,10 +244,11 @@ export class World {
 
   private spawn({ kind, y = PLAY_HEIGHT / 2, count = 1, onCeiling = false }: Spawn): void {
     const { hp, hw, hh } = ENEMY_STATS[kind];
+    const produce = produceFor(kind, this.nextSpawn, onCeiling);
     const squad: Squad | undefined = count > 1 ? { size: count, killed: 0 } : undefined;
     for (let i = 0; i < count; i++) {
       this.enemies.push({
-        kind, hp, hw, hh, squad, onCeiling,
+        kind, produce, hp, hw, hh, squad, onCeiling,
         x: SPAWN_X + i * 20, y, baseY: y, vx: 0, vy: 0, age: -i * 8, dead: false,
       });
     }
@@ -263,7 +265,7 @@ export class World {
           e.y = e.baseY + Math.sin(e.age * 0.06) * 24;
           break;
         case 'rusher':
-          // Line up with the ship, then charge.
+          // Line up with the pig, then charge.
           if (e.x > WIDTH * 0.7) {
             e.x -= 1.3;
             e.y += Math.sign(this.player.y - e.y) * Math.min(0.9, Math.abs(this.player.y - e.y));
@@ -300,7 +302,7 @@ export class World {
     this.addBullet(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed);
   }
 
-  private addBullet(x: number, y: number, vx: number, vy: number, hw = 2, hh = 2): void {
+  private addBullet(x: number, y: number, vx: number, vy: number, hw = 2.5, hh = 2.5): void {
     this.bullets.push({ x, y, vx, vy, hw, hh, dead: false });
   }
 
@@ -312,11 +314,11 @@ export class World {
     }
     e.dead = true;
     this.addScore(ENEMY_STATS[e.kind].score);
-    this.explode(e.x, e.y, 12, '#ff9b54');
+    this.explode(e.x, e.y, 14, JUICE[e.produce]);
     this.sounds.push('explode');
     const squadWiped = e.squad && ++e.squad.killed === e.squad.size;
     if (e.kind === 'carrier' || squadWiped) {
-      this.capsules.push({ x: e.x, y: e.y, hw: 6, hh: 5, dead: false });
+      this.tokens.push({ x: e.x, y: e.y, hw: 7, hh: 7, dead: false });
     }
   }
 
@@ -331,11 +333,11 @@ export class World {
       b.x -= 0.8;
       return;
     }
-    b.y = PLAY_HEIGHT / 2 + Math.sin((b.age - 130) * 0.018) * 56;
+    b.y = PLAY_HEIGHT / 2 + Math.sin((b.age - 130) * 0.012) * 50;
     if (this.respawning > 0) return;
     if (b.age % Math.max(50, 80 - this.loop * 10) === 0) {
-      for (const dy of [-24, -12, 12, 24]) this.addBullet(b.x - 34, b.y + dy, -3.2, 0, 8, 1.5);
-      this.sounds.push('laser');
+      for (const dy of [-24, -12, 12, 24]) this.addBullet(b.x - 34, b.y + dy, -3.2, 0, 6, 3);
+      this.sounds.push('spit');
     }
     if (b.age % 130 === 0) this.fireAtPlayer(b.x - 34, b.y);
   }
@@ -350,7 +352,7 @@ export class World {
       if (plate === -1) b.hp -= shot.damage;
       else b.plates[plate] -= shot.damage;
       this.sounds.push('hit');
-      this.explode(targetX, shot.y, 3, '#7ad7ff');
+      this.explode(targetX, shot.y, 3, plate === -1 ? '#ffe07a' : '#fff6d8');
     }
     shot.dead = true;
     if (b.hp <= 0) this.defeatBoss(b);
@@ -358,7 +360,7 @@ export class World {
 
   private defeatBoss(b: Boss): void {
     for (let i = 0; i < 5; i++) {
-      this.explode(b.x + (this.random() - 0.5) * 60, b.y + (this.random() - 0.5) * 50, 25, '#ffd27a');
+      this.explode(b.x + (this.random() - 0.5) * 60, b.y + (this.random() - 0.5) * 50, 25, '#ff8a1f');
     }
     this.addScore(10000);
     this.sounds.push('clear');
@@ -374,7 +376,7 @@ export class World {
       s.x += s.vx;
       s.y += s.vy;
       const gap = this.gapAt(s.x);
-      if (s.kind === 'missile') {
+      if (s.kind === 'ring') {
         // Fall to the ground, then run along it.
         if (s.y + s.hh >= gap.bottom) {
           s.y = gap.bottom - s.hh;
@@ -386,13 +388,10 @@ export class World {
       if (s.x - s.hw > WIDTH || s.y < -8) s.dead = true;
       if (s.dead) continue;
       for (const e of this.enemies) {
-        if (e.dead || s.struck.has(e) || e.x > WIDTH + 4 || !overlaps(s, e)) continue;
-        s.struck.add(e);
+        if (e.dead || e.x > WIDTH + 4 || !overlaps(s, e)) continue;
         this.damageEnemy(e, s.damage);
-        if (s.kind !== 'laser') {
-          s.dead = true;
-          break;
-        }
+        s.dead = true;
+        break;
       }
       if (!s.dead && this.boss && overlaps(s, this.boss)) {
         this.hitBoss(this.boss, s);
@@ -410,8 +409,8 @@ export class World {
     }
   }
 
-  private updateCapsules(): void {
-    for (const c of this.capsules) {
+  private updateTokens(): void {
+    for (const c of this.tokens) {
       c.x -= SCROLL_SPEED;
       if (c.x < -10) c.dead = true;
     }
@@ -450,7 +449,7 @@ export class World {
     this.shots = this.shots.filter(alive);
     this.bullets = this.bullets.filter(alive);
     this.enemies = this.enemies.filter(alive);
-    this.capsules = this.capsules.filter(alive);
+    this.tokens = this.tokens.filter(alive);
     this.particles = this.particles.filter((p) => p.life > 0);
   }
 }

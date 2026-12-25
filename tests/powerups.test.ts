@@ -1,16 +1,26 @@
 import { expect, test } from 'vitest';
 import {
-  activatePowerUp, collectCapsule, MAX_SPEED, METER, newLoadout, SHIELD_HITS,
+  activatePowerUp, BURGERS, collectToken, MAX_SPEED, METER, newLoadout, SHIELD_HITS,
 } from '../src/game/powerups';
 
-test('capsules advance the meter and wrap around', () => {
+test('tokens advance the meter and wrap around', () => {
   const l = newLoadout();
   for (const i of METER.keys()) {
-    collectCapsule(l);
+    collectToken(l);
     expect(l.cursor).toBe(i);
   }
-  collectCapsule(l);
+  collectToken(l);
   expect(l.cursor).toBe(0);
+});
+
+test('tokens add toppings up to the final burger', () => {
+  const l = newLoadout();
+  expect(BURGERS[l.burger].name).toBe('BURGER');
+  const names = Array.from({ length: 6 }, () => {
+    collectToken(l);
+    return BURGERS[l.burger].name;
+  });
+  expect(names).toEqual(['BACON', 'CHEESE', 'LOADED', 'FRIES!', 'FRIES!', 'FRIES!']);
 });
 
 test('activating with nothing highlighted does nothing', () => {
@@ -19,19 +29,10 @@ test('activating with nothing highlighted does nothing', () => {
   expect(l).toEqual(newLoadout());
 });
 
-test('activating spends the highlighted slot', () => {
-  const l = { ...newLoadout(), cursor: METER.indexOf('shield') };
+test('activating spends the highlighted slot but keeps the burger', () => {
+  const l = { ...newLoadout(), burger: 2, cursor: METER.indexOf('shield') };
   expect(activatePowerUp(l)).toBe(true);
-  expect(l.shield).toBe(SHIELD_HITS);
-  expect(l.cursor).toBe(-1);
-});
-
-test('double and laser replace each other', () => {
-  const l = { ...newLoadout(), cursor: METER.indexOf('double') };
-  activatePowerUp(l);
-  l.cursor = METER.indexOf('laser');
-  activatePowerUp(l);
-  expect(l.weapon).toBe('laser');
+  expect(l).toMatchObject({ shield: SHIELD_HITS, cursor: -1, burger: 2 });
 });
 
 test('a maxed-out slot keeps the highlight', () => {

@@ -1,7 +1,8 @@
 import { HEIGHT, WIDTH } from '../config';
 import type { Audio } from '../engine/audio';
 import type { Input } from '../engine/input';
-import { drawBackground, drawText, drawWorld } from './render';
+import { drawBackground } from './background';
+import { drawPig, drawText, drawWorld } from './render';
 import { STAGE_1 } from './stage';
 import { World } from './world';
 
@@ -82,18 +83,19 @@ export class Game {
     const { touch } = this.input;
     if (this.screen === 'title') {
       drawBackground(ctx, this.tick);
-      line('SHOOTERGAME', 66, '#7ad7ff', 30);
-      if (this.tick % 60 < 40) line(touch ? 'TAP TO START' : 'PRESS ENTER', 108, '#ffe07a', 10);
+      line('SHOOTERGAME', 82, '#ffe45c', 30);
+      drawPig(ctx, WIDTH / 2, 40 + Math.sin(this.tick * 0.05) * 4, this.tick, 1.7);
+      if (this.tick % 60 < 40) line(touch ? 'TAP TO START' : 'PRESS ENTER', 114, '#ffffff', 10);
       const help = touch
-        ? ['DRAG ANYWHERE TO MOVE', 'YOUR SHIP FIRES BY ITSELF', 'TAP THE ROUND BUTTON TO POWER UP']
-        : ['MOVE  ARROWS / WASD', 'FIRE  SPACE / Z     POWER UP  X / SHIFT', 'PAUSE  P / ENTER    MUTE  M'];
-      help.forEach((text, i) => line(text, 138 + i * 12, '#a9b8e8'));
+        ? ['DRAG ANYWHERE TO MOVE', 'YOUR PIG THROWS BURGERS BY ITSELF', 'TAP THE ROUND BUTTON TO POWER UP']
+        : ['MOVE  ARROWS / WASD', 'THROW  SPACE / Z     POWER UP  X / SHIFT', 'PAUSE  P / ENTER    MUTE  M'];
+      help.forEach((text, i) => line(text, 140 + i * 12, '#ffffff'));
       line(`HI ${String(this.highScore).padStart(6, '0')}`, 190);
       return;
     }
     drawWorld(ctx, this.world, this.highScore);
     if (this.screen === 'playing') return;
-    ctx.fillStyle = 'rgba(5, 6, 15, 0.6)';
+    ctx.fillStyle = 'rgba(36, 10, 63, 0.6)';
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     if (this.screen === 'paused') {
       line('PAUSED', HEIGHT / 2, '#ffe07a', 16);
