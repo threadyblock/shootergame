@@ -1,4 +1,4 @@
-import { UI_HEIGHT, UI_WIDTH } from './config';
+import { ASPECTS, setView, UI_HEIGHT, UI_WIDTH } from './config';
 import { Audio } from './engine/audio';
 import { Input } from './engine/input';
 import { placeGame, type Rect } from './engine/layout';
@@ -25,10 +25,19 @@ function safeArea(): Rect {
   };
 }
 
-/** Draw at the display's real resolution so text is sharp, keeping the 16:9 game area. */
+/** Fill the screen, showing more of the level on wide ones. Draws at the display's real resolution so text is sharp. */
 function resize(): void {
   const badge = findBadge()?.getBoundingClientRect();
-  const place = placeGame(safeArea(), UI_WIDTH / UI_HEIGHT, badge?.width && badge.height ? badge : undefined);
+  const safe = safeArea();
+  // The scenery runs right to the sides, even under a notch. Only the things that matter keep clear of it.
+  const place = placeGame({ ...safe, left: 0, right: innerWidth }, ASPECTS, badge?.width && badge.height ? badge : undefined);
+  if (!place.width) return; // The page is hidden.
+  const unit = place.height / UI_HEIGHT;
+  setView(
+    Math.round(place.width / unit),
+    Math.max(0, safe.left - place.x) / unit,
+    Math.max(0, place.x + place.width - safe.right) / unit,
+  );
   const scale = Math.max(1, (place.width / UI_WIDTH) * devicePixelRatio);
   canvas.style.left = `${place.x}px`;
   canvas.style.top = `${place.y}px`;

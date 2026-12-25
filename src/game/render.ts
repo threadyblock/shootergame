@@ -1,14 +1,17 @@
-import { HUD_HEIGHT, PLAY_HEIGHT, ROOM, UI_PLAY_HEIGHT, UI_WIDTH, WIDTH } from '../config';
+import { BASE_UI_WIDTH, HUD_HEIGHT, INSET, PLAY_HEIGHT, ROOM, UI_PLAY_HEIGHT, UI_WIDTH, WIDTH } from '../config';
 import { drawCheer } from './cheer';
 import { ART, drawBoss, drawBubble, stamp, useGraphics, type Graphics } from './art';
 import { drawBackground, THEMES } from './background';
 import { BOSSES } from './bosses';
 import { drawBubbleShield, drawHalo, drawPowerIcon, drawToken, drawTurboTrail } from './effects';
 import { BUTTERFLIES, type Butterfly } from './cast';
+import {
+  BONUS_STEPS, DYLAN_BONUS, DYLAN_ENTERS, DYLAN_HP, DYLAN_INTRO, DYLAN_LINE,
+} from './dylan';
 import { HEROES, powerLabel, type Hero } from './heroes';
 import { BURGERS, isAvailable, METER } from './powerups';
 import type { Boss, Enemy } from './types';
-import { BOSS_CHANNEL, BOSS_PLATE_X, bossHealth, CHEER_STEPS, FIGHTS_PER_LEVEL, FLASH_STEPS, isBossTalking, popProgress, SHIELD_JOLT_STEPS, UPGRADE_STEPS, type World } from './world';
+import { bossRestX, BOSS_CHANNEL, BOSS_PLATE_X, bossHealth, CHEER_STEPS, FIGHTS_PER_LEVEL, FLASH_STEPS, isBossTalking, popProgress, SHIELD_JOLT_STEPS, UPGRADE_STEPS, type World } from './world';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -91,20 +94,20 @@ function drawPlayer(ctx: Ctx, world: World): void {
 
 function drawHud(ctx: Ctx, world: World, highScore: number): void {
   const { loadout } = world;
-  drawText(ctx, `SCORE ${String(world.score).padStart(6, '0')}`, 6, 8);
+  drawText(ctx, `SCORE ${String(world.score).padStart(6, '0')}`, 6 + INSET.left, 8);
   drawText(ctx, `HI ${String(highScore).padStart(6, '0')}`, UI_WIDTH / 2, 8, '#ffe45c', 8, 'center');
-  drawText(ctx, `${HEROES[world.hero].plural} ${world.lives}  ${world.stageTitle}`, UI_WIDTH - 6, 8, '#ffffff', 8, 'right');
+  drawText(ctx, `${HEROES[world.hero].plural} ${world.lives}  ${world.stageTitle}`, UI_WIDTH - 6 - INSET.right, 8, '#ffffff', 8, 'right');
 
   ctx.fillStyle = '#240a3f';
   ctx.fillRect(0, UI_PLAY_HEIGHT, UI_WIDTH, HUD_HEIGHT);
   const middle = UI_PLAY_HEIGHT + HUD_HEIGHT / 2;
-  stamp(ctx, ART.burgers[loadout.burger], 12, middle, 0.8);
-  drawText(ctx, BURGERS[loadout.burger].name, 23, middle + 0.5, '#ffe45c', 8, 'left', false);
+  stamp(ctx, ART.burgers[loadout.burger], 12 + INSET.left, middle, 0.8);
+  drawText(ctx, BURGERS[loadout.burger].name, 23 + INSET.left, middle + 0.5, '#ffe45c', 8, 'left', false);
 
-  const slot = (UI_WIDTH - BURGER_CELL) / METER.length;
+  const slot = (UI_WIDTH - INSET.left - INSET.right - BURGER_CELL) / METER.length;
   METER.forEach((power, i) => {
     const selected = loadout.cursor === i;
-    const x = BURGER_CELL + i * slot;
+    const x = INSET.left + BURGER_CELL + i * slot;
     ctx.fillStyle = selected ? '#ffb02e' : '#4b2275';
     ctx.beginPath();
     ctx.roundRect(x + 2, UI_PLAY_HEIGHT + 2, slot - 4, HUD_HEIGHT - 4, 3);
@@ -225,7 +228,7 @@ const BURST = ['#ff3d9a', '#ff8a1f', '#ffe81f', '#4fe36a', '#2fd3ff', '#9a5bff']
 /** Rainbow rays and flying stars bursting out from behind a beaten boss, filling the sky by the time it pops. */
 function drawStarburst(ctx: Ctx, boss: Boss, age: number): void {
   const pop = Math.min(1, popProgress(boss));
-  const reach = 40 + 460 * Math.min(1, pop * 1.8) ** 2;
+  const reach = 40 + UI_WIDTH * 1.2 * Math.min(1, pop * 1.8) ** 2;
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, UI_WIDTH, UI_PLAY_HEIGHT);
@@ -301,6 +304,7 @@ export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
     ctx.fillRect(0, 0, UI_WIDTH, UI_PLAY_HEIGHT);
   }
 
+  drawDylan(ctx, world);
   if (world.cheering > 0) drawCheer(ctx, CHEER_STEPS - world.cheering, world.cheering);
   if (boss?.defeated !== undefined) drawVictory(ctx, boss, world.hero, world.stage.finale);
   if (boss) drawBossHealth(ctx, boss, world.stage.finale);
@@ -316,11 +320,47 @@ export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
   drawHud(ctx, world, highScore);
 }
 
+/** Dylan, in the spotlight while the game is stopped for him, and then his fight or his bonus. */
+function drawDylan(ctx: Ctx, { dylan, bonus, tick }: World): void {
+  if (bonus) {
+    const pop = Math.min(1, bonus.age / 10);
+    ctx.globalAlpha = Math.min(1, (BONUS_STEPS - bonus.age) / 20);
+    drawText(ctx, `BONUS +${DYLAN_BONUS}!`, bonus.x / ROOM - 12, bonus.y / ROOM - bonus.age * 0.25, '#ffe81f', 1 + 17 * pop, 'center');
+    ctx.globalAlpha = 1;
+  }
+  if (!dylan) return;
+  const { age, hurt } = dylan;
+  const [x, y] = [dylan.x / ROOM, dylan.y / ROOM];
+  const frozen = age < DYLAN_INTRO;
+  if (frozen) {
+    ctx.fillStyle = `rgba(26, 7, 48, ${0.6 * Math.min(1, age / 15, (DYLAN_INTRO - age) / 15)})`;
+    ctx.fillRect(0, 0, UI_WIDTH, UI_PLAY_HEIGHT);
+    drawHalo(ctx, 'gold', x, y, 62);
+  }
+  // Extra large for his big moment.
+  const spotlight = frozen ? Math.min(1, (DYLAN_INTRO - age) / 20) : 0;
+  const talking = frozen && age >= DYLAN_ENTERS;
+  const strut = talking ? Math.sin(age * 0.4) * 0.05 : Math.sin(age * 0.09) * 0.06;
+  stamp(ctx, ART.dylan, x + (hurt ? Math.sin(tick * 2.5) * 2 : 0), y, (1 / ROOM) * (1 + spotlight * 0.5) * (1 + (talking ? Math.abs(strut) : 0)), strut);
+  if (talking) {
+    const [width, height] = [124, 46];
+    const left = x - 68 - width;
+    drawBubble(ctx, left, y - 52, width, height);
+    drawText(ctx, DYLAN_LINE[0], left + width / 2, y - 39, '#3b1233', 12, 'center', false);
+    drawText(ctx, DYLAN_LINE[1], left + width / 2, y - 20, '#d6246e', 16, 'center', false);
+  }
+  if (!frozen) drawMeter(ctx, 'DYLAN  BONUS FIGHT!', dylan.hp / DYLAN_HP);
+}
+
 function drawBossHealth(ctx: Ctx, boss: Boss, finale = false): void {
+  drawMeter(ctx, `${BOSSES[boss.name].title}  ${finale ? 'FINAL BOSS' : `FIGHT ${boss.fight}/${FIGHTS_PER_LEVEL}`}`, bossHealth(boss));
+}
+
+/** How much fight somebody has left, from 1 down to 0. */
+function drawMeter(ctx: Ctx, title: string, health: number): void {
   const [width, height, y] = [140, 6, 25];
   const x = (UI_WIDTH - width) / 2;
-  const health = bossHealth(boss);
-  drawText(ctx, `${BOSSES[boss.name].title}  ${finale ? 'FINAL BOSS' : `FIGHT ${boss.fight}/${FIGHTS_PER_LEVEL}`}`, UI_WIDTH / 2, 19, '#ffffff', 7, 'center');
+  drawText(ctx, title, UI_WIDTH / 2, 19, '#ffffff', 7, 'center');
   ctx.fillStyle = '#240a3f';
   ctx.beginPath();
   ctx.roundRect(x - 1.5, y - 1.5, width + 3, height + 3, 4);
@@ -335,7 +375,8 @@ function drawBossHealth(ctx: Ctx, boss: Boss, finale = false): void {
 function drawBossLine(ctx: Ctx, { name, fight, final }: Boss, finale = false): void {
   const lines: string[] = BOSSES[name].line.match(/.{1,19}(\s|$)/g) ?? [];
   lines.push(finale ? 'FINAL BOSS!' : `${final ? 'FINAL FIGHT' : 'FIGHT'} ${fight}/${FIGHTS_PER_LEVEL}!`);
-  const [x, y, width] = [118, 36, 152];
+  // Beside wherever the boss comes to rest.
+  const [x, y, width] = [bossRestX() / ROOM - BASE_UI_WIDTH + 56 / ROOM + 118, 36, 152];
   drawBubble(ctx, x, y, width, lines.length * 14 + 10);
   lines.forEach((text, i) => {
     drawText(ctx, text.trim(), x + width / 2, y + 12.5 + i * 14, i === lines.length - 1 ? '#d6246e' : '#3b1233', 11, 'center', false);

@@ -1,7 +1,8 @@
-import { expect, test } from 'vitest';
-import { PLAY_HEIGHT, RESPAWN_STEPS, START_LIVES } from '../src/config';
+import { afterEach, expect, test } from 'vitest';
+import { ASPECTS, BASE_UI_WIDTH, PLAY_HEIGHT, RESPAWN_STEPS, setView, START_LIVES, UI_HEIGHT, WIDTH } from '../src/config';
 import type { Action, InputState } from '../src/engine/input';
 import { BUTTERFLIES } from '../src/game/cast';
+import { DYLAN_BONUS, DYLAN_ENTERS, DYLAN_INTRO, DYLAN_LEAVES } from '../src/game/dylan';
 import { BURGERS } from '../src/game/powerups';
 import { lastCheckpoint, STAGES, terrainAt, type Stage } from '../src/game/stage';
 import { bossHealth, isBossTalking, World } from '../src/game/world';
@@ -11,6 +12,8 @@ const hold = (...actions: Action[]): InputState => ({
   pressed: () => false,
 });
 const EMPTY: Stage = { theme: 'sunset', music: 'march', cast: 'produce', boss: 'sarah', length: 100000, checkpoints: [0], terrain: [[0, 0, 0]], spawns: [] };
+const WIDEST = UI_HEIGHT * ASPECTS.max;
+afterEach(() => setView(BASE_UI_WIDTH));
 /** Never triggers random enemy fire. */
 const calm = () => 0.999;
 
@@ -355,4 +358,107 @@ test('the graphics get fancier each level and stay that way', () => {
 
 test('every level has its own music', () => {
   expect(new Set(STAGES.map(({ music }) => music)).size).toBe(STAGES.length);
+});
+
+test.each([BASE_UI_WIDTH, 468, WIDEST])('nobody starts or restarts inside a wall when the view is %i wide', (width) => {
+  setView(width);
+  for (const stage of STAGES) {
+    for (const checkpoint of stage.checkpoints) {
+      const world = new World([stage], calm);
+      world.distance = checkpoint;
+      const { top, bottom } = world.gapAt(world.player.x);
+      expect(world.player.y - top).toBeGreaterThan(20);
+      expect(bottom - world.player.y).toBeGreaterThan(20);
+    }
+  }
+});
+
+test('turning the phone keeps everything in place around the pig', () => {
+  const world = new World([STAGES[0]], calm);
+  run(world, 400);
+  const look = () => [world.gapAt(world.player.x), ...world.enemies.map((e) => Math.round(e.x - world.player.x))];
+  const [gap, ...enemies] = look();
+  const lives = world.lives;
+  const width = WIDTH;
+  setView(468);
+  world.step(hold());
+  const [turned, ...turnedEnemies] = look();
+  expect((turned as { bottom: number }).bottom).toBeCloseTo((gap as { bottom: number }).bottom, 0);
+  turnedEnemies.slice(0, enemies.length).forEach((x, i) => expect(Math.abs((x as number) - (enemies[i] as number))).toBeLessThan(5));
+  expect(world.player.x).toBeCloseTo(60 + WIDTH - width);
+  expect(world.lives).toBe(lives);
+});
+
+test('the pig keeps clear of a notch', () => {
+  setView(468, 26, 26);
+  const world = new World([EMPTY], calm);
+  run(world, 600, hold('left'));
+  expect(world.player.x).toBeCloseTo(18 + 26 * 1.2);
+});
+
+/** A world where Dylan has just turned up. */
+function meetDylan(): World {
+  const world = new World([EMPTY], calm);
+  world.announcing = 0;
+  world.dylanIn = 1;
+  run(world, 1);
+  expect(world.dylan).toBeDefined();
+  return world;
+}
+
+test('everything stands still while Dylan introduces himself', () => {
+  const world = meetDylan();
+  world.bullets.push({ x: 200, y: 50, vx: -1, vy: 0, look: 'seed', hw: 2, hh: 2, dead: false });
+  const { distance, player } = world;
+  const before = { ...player };
+  world.sounds = [];
+  run(world, DYLAN_ENTERS, hold('up', 'fire'));
+  expect(world.sounds).toEqual(['dylan']);
+  run(world, DYLAN_INTRO - DYLAN_ENTERS - 1, hold('up', 'fire'));
+  expect(world.distance).toBe(distance);
+  expect(world.player).toEqual(before);
+  expect(world.bullets[0].x).toBe(200);
+  expect(world.shots).toHaveLength(0);
+  run(world, 5, hold('up'));
+  expect(world.distance).toBeGreaterThan(distance);
+  expect(world.player.y).toBeLessThan(before.y);
+});
+
+test('beating Dylan pays a bonus and drops a token, without hurrying the boss', () => {
+  const world = meetDylan();
+  run(world, DYLAN_INTRO + 5);
+  world.score = 2000;
+  const { x, y } = world.dylan!;
+  world.shots.push({ kind: 'burger', level: 0, x, y, hw: 5, hh: 5, vx: 0, vy: 0, damage: 99, dead: false });
+  run(world, 2);
+  expect(world.dylan).toBeUndefined();
+  expect(world.score).toBe(2000 + DYLAN_BONUS);
+  expect(world.tokens).toHaveLength(1);
+  expect(world.boss).toBeUndefined();
+});
+
+test('Dylan throws nuts in pairs, does no harm by touch, and leaves in the end', () => {
+  const world = meetDylan();
+  run(world, DYLAN_INTRO + 56);
+  expect(world.bullets.map(({ look }) => look)).toEqual(['nut', 'nut']);
+  world.bullets = [];
+  world.invulnerable = 0;
+  world.player.x = world.dylan!.x;
+  world.player.y = world.dylan!.y;
+  run(world, 1);
+  expect(world.lives).toBe(START_LIVES);
+  world.invulnerable = 1e6;
+  run(world, DYLAN_LEAVES);
+  expect(world.dylan).toBeUndefined();
+});
+
+test('Dylan stays away during boss fights, and bosses wait for him', () => {
+  const world = meetDylan();
+  world.score = 50000;
+  run(world, DYLAN_INTRO + 10);
+  expect(world.boss).toBeUndefined();
+  world.dylan = undefined;
+  world.dylanIn = 5;
+  run(world, 50);
+  expect(world.boss).toBeDefined();
 });

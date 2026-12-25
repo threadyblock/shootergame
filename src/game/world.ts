@@ -1,8 +1,11 @@
 import {
-  INVULNERABLE_STEPS, PLAY_HEIGHT, RESPAWN_STEPS, ROOM, SCROLL_SPEED, START_LIVES, WIDTH,
+  BASE_UI_WIDTH, INSET, INVULNERABLE_STEPS, PLAY_HEIGHT, RESPAWN_STEPS, ROOM, SCROLL_SPEED, START_LIVES, WIDTH,
 } from '../config';
 import type { InputState } from '../engine/input';
 import { BOSSES } from './bosses';
+import {
+  BONUS_STEPS, type Dylan, DYLAN_BONUS, DYLAN_ENTERS, DYLAN_HP, DYLAN_INTRO, DYLAN_LEAVES, DYLAN_THROWS,
+} from './dylan';
 import { HEROES, type Hero } from './heroes';
 import { activatePowerUp, BURGERS, collectToken, loseUpgrades, newLoadout, turboBoost, SHIELD_HITS } from './powerups';
 import { JUICE, lookFor } from './cast';
@@ -20,7 +23,9 @@ const TOUCH_SPEED = 3.25 * ROOM;
 const MAX_OWED = 24;
 const TRAIL_STEP = PIG_SPEED;
 const PIGLET_SPACING = 14;
-const SPAWN_X = WIDTH + 16;
+const spawnX = () => WIDTH + 16;
+/** Where a boss hovers. Wide screens bring it in a little, clear of a phone's buttons. */
+export const bossRestX = () => WIDTH - 56 - (WIDTH - BASE_UI_WIDTH * ROOM) * 0.35;
 const EXTRA_LIFE_EVERY = 20000;
 
 const ENEMY_STATS: Record<EnemyKind, { hp: number; hw: number; hh: number; score: number }> = {
@@ -87,6 +92,7 @@ export function isBossTalking(boss: Boss): boolean {
  */
 export class World {
   /** The pig's position, plus a hitbox deliberately smaller than the drawing. */
+  private viewWidth = WIDTH;
   player: Box = { x: 60, y: PLAY_HEIGHT / 2, hw: 7, hh: 5 };
   loadout = newLoadout();
   /** Recent pig positions, newest first. Piglets follow this path. */
@@ -98,6 +104,9 @@ export class World {
   particles: Particle[] = [];
   puffs: Puff[] = [];
   boss?: Boss;
+  dylan?: Dylan;
+  /** Where Dylan was beaten, while the bonus is on show. */
+  bonus?: { x: number; y: number; age: number };
 
   distance = 0;
   score = 0;
@@ -121,8 +130,8 @@ export class World {
   respawning = 0;
   gameOver = false;
   tick = 0;
-  /** Sounds since last drained; 'taunt' and 'cheer' ask for the boss's or Dad's line to be spoken. */
-  sounds: (SoundName | 'taunt' | 'cheer')[] = [];
+  /** Sounds since last drained; 'taunt', 'cheer' and 'dylan' ask for the boss's, Dad's or Dylan's line to be spoken. */
+  sounds: (SoundName | 'taunt' | 'cheer' | 'dylan')[] = [];
 
   /** Terrain height multiplier: sinks to 0 to clear the stage for the boss. */
   private terrainLevel = 1;
@@ -137,9 +146,12 @@ export class World {
   private ringCooldown = 0;
   private nextToot = 120;
   private nextExtraLife = EXTRA_LIFE_EVERY;
+  /** Steps of ordinary play until Dylan turns up. */
+  dylanIn: number;
 
   constructor(readonly stages: Stage[], private random: () => number = Math.random) {
     this.resetTrail();
+    this.dylanIn = this.dylanDelay();
   }
 
   get stage(): Stage {
@@ -173,6 +185,11 @@ export class World {
 
   step(input: InputState): void {
     if (this.gameOver) return;
+    this.fitView();
+    if (this.dylan && this.dylan.age < DYLAN_INTRO) {
+      this.introduceDylan(this.dylan);
+      return; // Everything else stands still.
+    }
     this.tick++;
     if (this.announcing > 0) this.announcing--;
     if (this.upgrading > 0) this.upgrading--;
@@ -188,12 +205,28 @@ export class World {
     this.updateShots();
     this.updateEnemies();
     this.updateBoss();
+    this.updateDylan();
     this.updateBullets();
     this.updateTokens();
     this.updateParticles();
     this.updatePuffs();
     if (this.respawning === 0) this.checkPlayerHit();
     this.removeDead();
+  }
+
+  /**
+   * When the screen changes shape, as when a phone is turned, add or remove room on the left.
+   * Everything moves together, so nothing jumps into anything else.
+   */
+  private fitView(): void {
+    const change = WIDTH - this.viewWidth;
+    if (!change) return;
+    this.viewWidth = WIDTH;
+    const { player, trail, shots, bullets, enemies, tokens, particles, puffs, boss, dylan, bonus } = this;
+    for (const thing of [player, ...trail, ...shots, ...bullets, ...enemies, ...tokens, ...particles, ...puffs]) thing.x += change;
+    for (const thing of [boss, dylan, bonus]) if (thing) thing.x += change;
+    // A moment to get their bearings.
+    this.invulnerable = Math.max(this.invulnerable, 60);
   }
 
   /** Positions of the active piglets. */
@@ -238,7 +271,7 @@ export class World {
       owed.x *= keep;
       owed.y *= keep;
     }
-    const x = Math.min(WIDTH - 18, Math.max(18, p.x + dx));
+    const x = Math.min(WIDTH - 18 - INSET.right * ROOM, Math.max(18 + INSET.left * ROOM, p.x + dx));
     const y = Math.min(PLAY_HEIGHT - 12, Math.max(12, p.y + dy));
     // Don't save up movement into the edge of the screen, so coming back is immediate.
     if (x !== p.x + dx) owed.x = 0;
@@ -374,6 +407,7 @@ export class World {
     this.bullets = [];
     this.enemies = [];
     this.tokens = [];
+    this.dylan = undefined;
   }
 
   private resetTrail(): void {
@@ -396,7 +430,7 @@ export class World {
       this.spawn(spawns[this.nextSpawn++]);
     }
     this.shiftTerrain();
-    if (this.boss || this.respawning > 0) return;
+    if (this.boss || this.dylan || this.respawning > 0) return;
     // A slow scorer still meets the boss, at even distances through the level.
     const latest = (this.stage.length * (this.fightsWon + 1)) / this.fights;
     if (this.score >= this.nextFightScore || this.distance >= latest) this.summonBoss();
@@ -437,7 +471,7 @@ export class World {
     for (let i = 0; i < count; i++) {
       this.enemies.push({
         kind, look, hp, hw, hh, squad, onCeiling,
-        x: SPAWN_X + i * 20, y, baseY: y, vx: 0, vy: 0, age: -i * 8, dead: false,
+        x: spawnX() + i * 20, y, baseY: y, vx: 0, vy: 0, age: -i * 8, dead: false,
       });
     }
   }
@@ -522,7 +556,7 @@ export class World {
       return;
     }
     if (b.age === TALK_FROM) this.sounds.push('taunt');
-    const restX = WIDTH - 56;
+    const restX = bossRestX();
     if (b.x > restX) {
       b.x -= 0.8;
       return;
@@ -615,6 +649,70 @@ export class World {
     this.startFrom(0);
   }
 
+  // --- Dylan ---
+
+  /** 20 to 60 seconds. */
+  private dylanDelay(): number {
+    return 1200 + Math.floor(this.random() * 2400);
+  }
+
+  /** Slide in and say his piece, while everything else is frozen. */
+  private introduceDylan(d: Dylan): void {
+    d.age++;
+    const left = 1 - Math.min(1, d.age / DYLAN_ENTERS);
+    d.x = bossRestX() + left ** 2 * 130;
+    if (d.age === DYLAN_ENTERS) this.sounds.push('dylan');
+    // A moment to get going again.
+    if (d.age === DYLAN_INTRO) this.invulnerable = Math.max(this.invulnerable, 60);
+  }
+
+  private updateDylan(): void {
+    if (this.bonus && ++this.bonus.age > BONUS_STEPS) this.bonus = undefined;
+    const d = this.dylan;
+    if (!d) {
+      if (this.boss || this.stage.finale || this.respawning > 0 || this.announcing > 0 || this.upgrading > 0) return;
+      if (--this.dylanIn > 0) return;
+      this.dylanIn = this.dylanDelay();
+      this.dylan = { x: bossRestX() + 130, y: PLAY_HEIGHT / 2, hw: 20, hh: 34, hp: DYLAN_HP, age: 0, hurt: 0 };
+      this.sounds.push('power');
+      return;
+    }
+    d.age++;
+    if (d.hurt > 0) d.hurt--;
+    if (d.age > DYLAN_LEAVES) {
+      d.x += 2.5;
+      if (d.x > WIDTH + 60) this.dylan = undefined;
+      return;
+    }
+    // Swagger about, staying clear of the ground.
+    const t = d.age - DYLAN_INTRO;
+    d.x = bossRestX() - (1 - Math.cos(t * 0.013)) * 45;
+    const { top, bottom } = this.gapAt(d.x);
+    const reach = Math.max(0, (bottom - top) / 2 - d.hh - 4);
+    d.y += ((top + bottom) / 2 + Math.sin(t * 0.024) * Math.min(60, reach) - d.y) * 0.1;
+    if (t % DYLAN_THROWS === DYLAN_THROWS / 2 && this.respawning === 0) {
+      // They come in pairs.
+      for (const dy of [-10, 10]) this.fireAtPlayer(d.x - 24, d.y + dy, 'nut', 4);
+      this.sounds.push('spit');
+    }
+  }
+
+  private hitDylan(d: Dylan, shot: Shot): void {
+    shot.dead = true;
+    d.hp -= shot.damage;
+    d.hurt = 8;
+    this.sounds.push('hit');
+    this.explode(shot.x, shot.y, 3, '#ffd02e');
+    if (d.hp > 0) return;
+    this.dylan = undefined;
+    this.bonus = { x: d.x, y: d.y, age: 0 };
+    this.addScore(DYLAN_BONUS);
+    this.nextFightScore += DYLAN_BONUS; // A bonus shouldn't hurry the boss along.
+    for (const color of ['#ffd02e', '#d9583f', '#f2bd74']) this.explode(d.x, d.y, 18, color, 2.2);
+    this.tokens.push({ x: d.x, y: d.y, hw: 7, hh: 7, dead: false });
+    this.sounds.push('clear', 'blast');
+  }
+
   // --- projectiles, pickups, effects ---
 
   private updateShots(): void {
@@ -643,6 +741,7 @@ export class World {
         this.hitBoss(this.boss, s);
         if (!this.boss) return; // Defeated.
       }
+      if (!s.dead && this.dylan && overlaps(s, this.dylan)) this.hitDylan(this.dylan, s);
     }
   }
 

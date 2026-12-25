@@ -2,7 +2,7 @@ import { UI_HEIGHT, UI_PLAY_HEIGHT, UI_WIDTH } from '../config';
 
 type Ctx = CanvasRenderingContext2D;
 
-const SUN = { x: UI_WIDTH * 0.62, y: UI_PLAY_HEIGHT * 0.66, r: 40 };
+const SUN = { x: 0, y: UI_PLAY_HEIGHT * 0.66, r: 40 };
 const RAYS = 14;
 
 interface Theme {
@@ -65,6 +65,7 @@ export type ThemeName = keyof typeof THEMES;
  */
 export function drawBackground(ctx: Ctx, tick: number, themeName: ThemeName): void {
   const theme: Theme = THEMES[themeName];
+  SUN.x = UI_WIDTH * 0.62;
   const drift = Math.sin(tick * 0.004) * 14;
   const sky = ctx.createLinearGradient(0, 0, 0, UI_PLAY_HEIGHT);
   for (const [at, hue, saturation, light] of theme.sky) {
@@ -118,11 +119,11 @@ export function drawBackground(ctx: Ctx, tick: number, themeName: ThemeName): vo
     ctx.fillStyle = `hsla(${theme.waves[0] + layer * theme.waves[1] + drift}, 72%, ${44 - layer * 7}%, 0.8)`;
     ctx.beginPath();
     ctx.moveTo(0, UI_HEIGHT);
-    for (let x = 0; x <= UI_WIDTH; x += 6) {
+    for (let x = 0; x < UI_WIDTH + 6; x += 6) {
       const phase = x + tick * (0.12 + layer * 0.14);
       ctx.lineTo(x, base + Math.sin(phase * 0.022 + layer * 2) * 7 + Math.sin(phase * 0.051 + layer) * 3);
     }
-    ctx.lineTo(UI_WIDTH, UI_HEIGHT);
+    ctx.lineTo(UI_WIDTH + 6, UI_HEIGHT);
     ctx.fill();
   }
 }

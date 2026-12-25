@@ -6,6 +6,7 @@ import { BOSSES } from './bosses';
 import { drawBackground } from './background';
 import { drawBoard, drawEntry } from './board';
 import { CHEER_SPOKEN } from './cheer';
+import { DYLAN_SPOKEN } from './dylan';
 import { NameEntry } from './entry';
 import { type Hero, isBoss, isHero, nextHero } from './heroes';
 import { drawLogo, TITLE } from './logo';
@@ -168,6 +169,7 @@ export class Game {
         this.world.step(input);
         for (const sound of this.world.sounds.splice(0)) {
           if (sound === 'cheer') this.audio.speak(CHEER_SPOKEN, 'man', 1, 0.6);
+          else if (sound === 'dylan') this.audio.speak(DYLAN_SPOKEN, 'man', 0.85, 0.12);
           else if (sound !== 'taunt') this.audio.play(sound);
           else if (this.world.boss) {
             const { name, fight } = this.world.boss;
@@ -235,8 +237,12 @@ export class Game {
       this.world = new World(STAGES);
       this.world.hero = this.hero;
       this.run = newRun();
-      // While developing, ?level=2 in the address starts there (4 is the final boss).
-      if (import.meta.env.DEV) this.world.stageIndex = (Number(new URLSearchParams(location.search).get('level')) || 1) - 1;
+      if (import.meta.env.DEV) {
+        // While developing, ?level=2 in the address starts there (4 is the final boss), and ?dylan brings him on early.
+        const options = new URLSearchParams(location.search);
+        this.world.stageIndex = (Number(options.get('level')) || 1) - 1;
+        if (options.has('dylan')) this.world.dylanIn = 120;
+      }
       return;
     }
     if (this.tick - this.selectingAt < SELECT_HOLD) return;

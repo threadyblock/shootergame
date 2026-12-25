@@ -1,5 +1,5 @@
 import photoUrl from '../assets/dad.jpg';
-import { UI_PLAY_HEIGHT } from '../config';
+import { BASE_UI_WIDTH, UI_PLAY_HEIGHT, UI_WIDTH } from '../config';
 import { drawBubble } from './art';
 import { drawText } from './render';
 
@@ -21,8 +21,9 @@ export function drawCheer(ctx: CanvasRenderingContext2D, age: number, left: numb
   const up = Math.min(1 + 2.7 * t ** 3 + 1.7 * t ** 2, left / 12);
   const y = REST_Y + (1 - up) * (RADIUS * 2 + 20);
 
+  const across = (UI_WIDTH - BASE_UI_WIDTH) / 2;
   ctx.save();
-  ctx.translate(X, y);
+  ctx.translate(X + across, y);
   ctx.rotate(Math.sin(age * 0.12) * 0.07);
   ctx.beginPath();
   ctx.arc(0, 0, RADIUS + 4, 0, Math.PI * 2);
@@ -39,7 +40,7 @@ export function drawCheer(ctx: CanvasRenderingContext2D, age: number, left: numb
   ctx.restore();
 
   if (age < 16 || left < 12) return;
-  const [x, top, width] = [88, REST_Y - 26, 96];
+  const [x, top, width] = [88 + across, REST_Y - 26, 96];
   drawBubble(ctx, x, top, width, 42);
   drawText(ctx, WORDS[0], x + width / 2, top + 14, '#3b1233', 11, 'center', false);
   drawText(ctx, WORDS[1], x + width / 2, top + 30, '#d6246e', 14, 'center', false);

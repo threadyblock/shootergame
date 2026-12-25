@@ -645,6 +645,92 @@ const puff: Drawing = (c) => {
   oval(c, '#e2ffa0', -2.4, -4, 1.6, 1, false, -0.4);
 };
 
+/** One flexed arm, mirrored for the other side. */
+function dylanArm(c: Ctx, side: number, tattoo: () => void): void {
+  const arm = () => { c.moveTo(side * 15, -2); c.lineTo(side * 31, 4); c.lineTo(side * 32, -14); };
+  line(c, INK, 11.5, arm);
+  line(c, '#d9583f', 9.5, arm);
+  oval(c, '#d9583f', side * 32, -18, 5.6, 5.4);
+  for (const x of [-2.4, 0, 2.4]) line(c, INK, 0.7, () => { c.moveTo(side * 32 + x, -22.5); c.lineTo(side * 32 + x, -19.5); });
+  c.save();
+  c.translate(side * 25, 1.5);
+  tattoo();
+  c.restore();
+}
+
+/** A hot dog with attitude: mustard mohawk, sunglasses and plenty of ink. */
+const dylan: Drawing = (c) => {
+  const blue = '#22306e';
+  // Legs and high-tops.
+  for (const x of [-7, 7]) {
+    line(c, INK, 5, () => { c.moveTo(x, 30); c.lineTo(x, 39); });
+    shape(c, '#ffffff', () => c.roundRect(x - 7, 37, 11, 6, [4, 2, 2, 2]));
+  }
+  shape(c, '#d99548', () => c.roundRect(-19, -27, 38, 60, 17));
+  dylanArm(c, -1, () => {
+    // An anchor.
+    line(c, blue, 1.1, () => {
+      c.moveTo(0, -3); c.lineTo(0, 3); c.moveTo(-1.8, -1.4); c.lineTo(1.8, -1.4);
+      c.moveTo(-3, 0.8); c.quadraticCurveTo(-2.4, 3.2, 0, 3.2); c.quadraticCurveTo(2.4, 3.2, 3, 0.8);
+    });
+  });
+  dylanArm(c, 1, () => {
+    polygon(c, blue, [[1.2, -4], [-2.4, 0.6], [-0.2, 0.6], [-1.2, 4], [2.6, -0.8], [0.4, -0.8]], false); // A lightning bolt.
+  });
+  // Mustard mohawk.
+  shape(c, '#ffd02e', () => {
+    c.moveTo(-7, -36);
+    c.quadraticCurveTo(-9, -43, -4, -41);
+    c.quadraticCurveTo(-3, -48, 1, -43);
+    c.quadraticCurveTo(5, -48, 5, -41);
+    c.quadraticCurveTo(10, -42, 7, -35);
+    c.closePath();
+  });
+  shape(c, '#d9583f', () => c.roundRect(-11.5, -39, 23, 74, 11.5));
+  line(c, 'rgba(255, 205, 180, 0.7)', 2, () => { c.moveTo(-7.6, -30); c.lineTo(-7.6, -27); });
+  // The bun hugs him from both sides.
+  for (const side of [-1, 1]) shape(c, '#f2bd74', () => c.roundRect(side * 15 - 5.5, -23, 11, 54, 5.5));
+  // Sunglasses and a cocky grin.
+  line(c, INK, 1.8, () => { c.moveTo(-11, -27); c.lineTo(11, -27); });
+  for (const side of [-1, 1]) {
+    shape(c, '#1a0730', () => c.roundRect(side * 5.3 - 4.6, -28, 9.2, 7.4, [1, 1, 3.6, 3.6]));
+    line(c, 'rgba(255, 255, 255, 0.85)', 1, () => { c.moveTo(side * 5.3 - 2.6, -23.4); c.lineTo(side * 5.3 + 0.2, -26.4); });
+  }
+  shape(c, '#ffffff', () => { c.moveTo(-6, -15.5); c.quadraticCurveTo(1, -13.6, 7.5, -17.4); c.quadraticCurveTo(5, -8.6, -1, -10); c.quadraticCurveTo(-5, -11, -6, -15.5); });
+  // A heart for his mum, a star and some barbed wire.
+  shape(c, '#ff2f5e', () => {
+    c.moveTo(0, 11);
+    c.bezierCurveTo(-11, 2, -7, -5.5, 0, -0.5);
+    c.bezierCurveTo(7, -5.5, 11, 2, 0, 11);
+  });
+  shape(c, '#fff3d0', () => c.roundRect(-8.6, 1, 17.2, 5.4, 1));
+  c.fillStyle = blue;
+  c.font = 'bold 5px ui-monospace, Menlo, Consolas, monospace';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText('MOM', 0, 4);
+  polygon(c, blue, Array.from({ length: 10 }, (_, i): [number, number] => {
+    const [angle, r] = [(i / 10) * Math.PI * 2 - Math.PI / 2, i % 2 ? 1.6 : 4];
+    return [Math.cos(angle) * r, 18 + Math.sin(angle) * r];
+  }), false);
+  line(c, blue, 1, () => {
+    for (let x = -8.4; x <= 8.4; x += 2.1) c.lineTo(x, 27 + (Math.round(x / 2.1) % 2 ? 1.4 : -1.4));
+  });
+};
+
+const nut: Drawing = (c) => {
+  shape(c, '#dda55f', () => {
+    c.moveTo(-1, -3);
+    c.bezierCurveTo(-3, -6, -9, -5, -9, 0);
+    c.bezierCurveTo(-9, 5, -3, 6, -1, 3);
+    c.bezierCurveTo(1, 6, 8.4, 5, 8.4, 0);
+    c.bezierCurveTo(8.4, -5, 1, -6, -1, -3);
+  });
+  line(c, '#a86f32', 0.8, () => {
+    for (const x of [-6, -3.6, 2.4, 5]) { c.moveTo(x, -2.4); c.lineTo(x + 0.6, 2.4); }
+  });
+};
+
 /** How far to shrink each boss to hero size, and how far down to move it first. */
 const MINI: Record<BossName, [scale: number, down: number]> = {
   sarah: [0.43, 5], richard: [0.38, 8], kelly: [0.36, 3], boba: [0.33, 10],
@@ -672,6 +758,7 @@ const drawArt = () => ({
     sarah: flyer(miniBoss('sarah'), 60), richard: flyer(miniBoss('richard'), 60), kelly: flyer(miniBoss('kelly'), 60), boba: flyer(miniBoss('boba'), 60),
   } satisfies Record<Hero, unknown>,
   burgers: BURGERS.map((_, level) => sprite(20, 24, burger(level))),
+  dylan: sprite(82, 96, dylan),
   fry: sprite(14, 5, fry),
   ring: sprite(12, 12, ring),
   token: sprite(18, 18, token),
@@ -683,6 +770,7 @@ const drawArt = () => ({
     stink: sprite(18, 16, stink),
     boba: sprite(20, 18, (c) => bobaButt(c, 0, 0, 6.6)),
     cheese: sprite(16, 14, cheese),
+    nut: sprite(20, 13, nut),
     cookie: sprite(...FOOD.cookie),
   },
   food: Object.fromEntries(

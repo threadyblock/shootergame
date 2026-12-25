@@ -36,6 +36,7 @@ npm run build    # type-check and build to dist/
 - Level 1 is a sunset full of grumpy fruit and vegetables, with Auntie Sarah, a giant poop, as the boss. Level 2 is a blue and green lagoon full of butterflies, ruled by Uncle Richard, a wedge of moldy cheese. Level 3 is a purple twilight full of Chinese food, with Auntie Kelly, a grumpy bottom with a blonde ponytail. Beat her and you face the last boss, a giant bubble tea full of bottom-shaped boba, in a single big fight. Then comes the win screen, and the levels repeat, harder.
 - Beating the game unlocks the four bosses as heroes on that device. Winners go back to the hero screen to pick one, then carry on with their score. Until then they show as mystery shadows.
 - Once a boss has introduced itself, throw burgers into its mouth to knock out the teeth, then hit the tongue. The meter at the top shows how much fight it has left. You fight each level's boss three times, and the meter shows which fight you're on. It turns up every 4,000 points, or a third of the way further through the level if that comes first. The first two fights are short and earn a bonus pig; winning the third, bigger one ends the level.
+- Every so often Dylan, a tattooed hot dog, drops in. The game freezes while he introduces himself, then he throws peanuts in pairs. Beat him for 3,000 bonus points and a token, or he leaves after 15 seconds. Touching him does no harm.
 - The top 10 scores are shared by everyone who plays. If you make the list, you can enter a name of up to 10 characters after a game over or after beating the last boss.
 
 ## Code layout
@@ -55,6 +56,7 @@ npm run build    # type-check and build to dist/
 | `src/game/powerups.ts` | Power meter rules |
 | `src/game/cast.ts` | Which food or butterfly each enemy is |
 | `src/game/bosses.ts` | The bosses' lines, voices and ammunition |
+| `src/game/dylan.ts` | Dylan's line, timing and bonus |
 | `src/game/art.ts` | Cartoon characters and food, in three styles |
 | `src/game/cheer.ts` | Dad popping up to cheer when a boss is beaten |
 | `src/game/effects.ts` | Shield bubble, turbo trails and other glowing power-up effects |
