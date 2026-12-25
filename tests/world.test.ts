@@ -80,6 +80,7 @@ test('a shield absorbs a bullet', () => {
   run(world, 1);
   expect(world.lives).toBe(START_LIVES);
   expect(world.loadout.shield).toBe(1);
+  expect(world.shieldJolt).toBeGreaterThan(0);
 });
 
 test('beating the boss three times from the front starts the next loop', () => {

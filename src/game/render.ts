@@ -3,10 +3,11 @@ import { drawCheer } from './cheer';
 import { ART, drawBoss, drawBubble, stamp, useGraphics, type Graphics } from './art';
 import { drawBackground, THEMES } from './background';
 import { BOSSES } from './bosses';
+import { drawBubbleShield, drawHalo, drawPowerIcon, drawToken, drawTurboTrail } from './effects';
 import { BUTTERFLIES, type Butterfly } from './cast';
 import { BURGERS, isAvailable, METER } from './powerups';
 import type { Boss, Enemy } from './types';
-import { BOSS_CHANNEL, BOSS_PLATE_X, bossHealth, CHEER_STEPS, FIGHTS_PER_LEVEL, FLASH_STEPS, isBossTalking, popProgress, UPGRADE_STEPS, type World } from './world';
+import { BOSS_CHANNEL, BOSS_PLATE_X, bossHealth, CHEER_STEPS, FIGHTS_PER_LEVEL, FLASH_STEPS, isBossTalking, popProgress, SHIELD_JOLT_STEPS, UPGRADE_STEPS, type World } from './world';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -74,19 +75,16 @@ function drawPuffs(ctx: Ctx, world: World): void {
 
 function drawPlayer(ctx: Ctx, world: World): void {
   const { player, loadout, tick } = world;
-  world.piglets().forEach((p, i) => drawPig(ctx, p.x, p.y, tick + i * 7, 0.55));
+  const piglets = world.piglets();
+  piglets.forEach((p, i) => drawPig(ctx, p.x, p.y, tick + i * 7, 0.55));
   if (world.invulnerable > 0 && tick % 12 < 5) ctx.globalAlpha = 0.45;
   drawPig(ctx, player.x, player.y, tick);
   ctx.globalAlpha = 1;
-  if (loadout.shield > 0) {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-    ctx.strokeStyle = loadout.shield > 2 ? '#d8fbff' : '#ff4d5e';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(player.x, player.y, 23, 19, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
+  if (loadout.shield === 0) return;
+  const jolt = world.shieldJolt / SHIELD_JOLT_STEPS;
+  const weak = loadout.shield <= 2;
+  piglets.forEach((p, i) => drawBubbleShield(ctx, p.x, p.y, 12.5, tick + i * 40, weak, jolt));
+  drawBubbleShield(ctx, player.x, player.y, 23, tick, weak, jolt);
 }
 
 function drawHud(ctx: Ctx, world: World, highScore: number): void {
@@ -106,10 +104,15 @@ function drawHud(ctx: Ctx, world: World, highScore: number): void {
     const selected = loadout.cursor === i;
     const x = BURGER_CELL + i * slot;
     ctx.fillStyle = selected ? '#ffb02e' : '#4b2275';
-    ctx.fillRect(x + 2, UI_PLAY_HEIGHT + 2, slot - 4, HUD_HEIGHT - 4);
+    ctx.beginPath();
+    ctx.roundRect(x + 2, UI_PLAY_HEIGHT + 2, slot - 4, HUD_HEIGHT - 4, 3);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.fillRect(x + 4, UI_PLAY_HEIGHT + 3, slot - 8, (HUD_HEIGHT - 4) * 0.35);
     // Blank label means maxed out or already in use.
     if (isAvailable(loadout, power)) {
-      drawText(ctx, power.toUpperCase(), x + slot / 2, middle + 0.5, selected ? '#240a3f' : '#e3c8ff', 8, 'center', false);
+      drawPowerIcon(ctx, power, x + 13, middle, world.tick);
+      drawText(ctx, power.toUpperCase(), x + slot / 2 + 7, middle + 0.5, selected ? '#240a3f' : '#e3c8ff', 8, 'center', false);
     }
   });
 }
@@ -143,7 +146,7 @@ function drawScene(ctx: Ctx, world: World, graphics: Graphics): void {
   ctx.save();
   ctx.scale(1 / ROOM, 1 / ROOM);
   drawTerrain(ctx, world);
-  for (const t of world.tokens) stamp(ctx, ART.token, t.x, t.y, 1 + Math.sin(tick * 0.1) * 0.08);
+  for (const t of world.tokens) drawToken(ctx, t.x, t.y, tick);
   for (const e of world.enemies) drawEnemy(ctx, e);
   if (boss) {
     ctx.save();
@@ -167,6 +170,8 @@ function drawScene(ctx: Ctx, world: World, graphics: Graphics): void {
     ctx.restore();
   }
   for (const s of world.shots) {
+    if (s.kind === 'ring') drawHalo(ctx, 'orange', s.x, s.y, 13);
+    else if (world.loadout.turbo > 0) drawTurboTrail(ctx, s.x, s.y, s.vx, s.vy, s.kind === 'fry' ? 0 : world.loadout.turbo, tick);
     if (s.kind === 'burger') stamp(ctx, ART.burgers[s.level], s.x, s.y);
     else if (s.kind === 'fry') stamp(ctx, ART.fry, s.x, s.y, 1, Math.atan2(s.vy, s.vx));
     else stamp(ctx, ART.ring, s.x, s.y, 1, s.x * 0.2);

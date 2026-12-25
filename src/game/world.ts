@@ -3,7 +3,7 @@ import {
 } from '../config';
 import type { InputState } from '../engine/input';
 import { BOSSES } from './bosses';
-import { activatePowerUp, BURGERS, collectToken, loseUpgrades, newLoadout, turboBoost } from './powerups';
+import { activatePowerUp, BURGERS, collectToken, loseUpgrades, newLoadout, turboBoost, SHIELD_HITS } from './powerups';
 import { JUICE, lookFor } from './cast';
 import { lastCheckpoint, terrainAt, type Spawn, type Stage } from './stage';
 import {
@@ -53,6 +53,8 @@ const POP_AFTER = { visit: 75, final: 130 };
 const PARTY_COLORS = ['#ff5fc4', '#ffe81f', '#6ff2d6', '#ff8a1f', '#b06bff', '#7cf06a', '#ffffff'];
 export const UPGRADE_STEPS = 100;
 export const FLASH_STEPS = 14;
+/** Steps the shield bubble wobbles after a knock. */
+export const SHIELD_JOLT_STEPS = 24;
 /** Steps Dad stays up cheering after a boss is beaten. */
 export const CHEER_STEPS = 180;
 /** Where the finale's straw ends, relative to the boss, and the angles it sprays at, below straight ahead. */
@@ -103,6 +105,8 @@ export class World {
   announcing = ANNOUNCE_STEPS;
   /** Steps left of the sweep that upgrades the graphics. */
   upgrading = 0;
+  /** Steps left of the shield bubble wobbling. */
+  shieldJolt = 0;
   /** Steps left of Dad cheering. */
   cheering = 0;
   /** Steps left of the flash as a boss pops. */
@@ -171,6 +175,7 @@ export class World {
     if (this.upgrading > 0) this.upgrading--;
     if (this.flash > 0) this.flash--;
     if (this.cheering > 0) this.cheering--;
+    if (this.shieldJolt > 0) this.shieldJolt--;
     if (this.respawning > 0) {
       if (--this.respawning === 0) this.respawn();
     } else {
@@ -239,7 +244,10 @@ export class World {
     p.y = y;
     this.extendTrail();
 
-    if (input.pressed('power') && activatePowerUp(this.loadout)) this.sounds.push('power');
+    if (input.pressed('power') && activatePowerUp(this.loadout)) {
+      this.sounds.push('power');
+      if (this.loadout.shield === SHIELD_HITS) this.shieldJolt = SHIELD_JOLT_STEPS;
+    }
 
     // A gentle trail, with a proper toot every few seconds.
     if (this.tick % 22 === 0) this.puff(1, 3);
@@ -318,7 +326,10 @@ export class World {
       if (threat.dead || !overlaps(hull, threat)) continue;
       if (this.loadout.shield > 0) {
         this.loadout.shield--;
+        this.shieldJolt = SHIELD_JOLT_STEPS;
         this.sounds.push('hit');
+        // The last knock bursts the bubble.
+        if (this.loadout.shield === 0) for (const color of ['#b8f6ff', '#ff9fe0', '#ffffff']) this.explode(p.x, p.y, 14, color, 1.6);
         if ('hp' in threat) this.damageEnemy(threat, 99);
         else threat.dead = true;
       } else if (!shielded) {
