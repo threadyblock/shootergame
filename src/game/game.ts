@@ -5,6 +5,8 @@ import { drawBackground, drawText, drawWorld } from './render';
 import { STAGE_1 } from './stage';
 import { World } from './world';
 
+/** Steps before game over can be dismissed, so a frantic tap doesn't skip it. */
+const GAME_OVER_HOLD = 45;
 const HIGH_SCORE_KEY = 'shootergame.highScore';
 
 function loadHighScore(): number {
@@ -29,6 +31,7 @@ export class Game {
   world = new World(STAGE_1);
   private highScore = loadHighScore();
   private tick = 0;
+  private gameOverAt = 0;
 
   constructor(private input: Input, private audio: Audio) {}
 
@@ -53,7 +56,7 @@ export class Game {
         if (input.pressed('start')) this.screen = 'playing';
         break;
       case 'gameover':
-        if (input.pressed('start')) this.screen = 'title';
+        if (input.pressed('start') && this.tick - this.gameOverAt > GAME_OVER_HOLD) this.screen = 'title';
         break;
       case 'playing':
         if (input.pressed('start')) {
@@ -65,6 +68,7 @@ export class Game {
         this.highScore = Math.max(this.highScore, this.world.score);
         if (this.world.gameOver) {
           saveHighScore(this.highScore);
+          this.gameOverAt = this.tick;
           this.screen = 'gameover';
         }
         break;
@@ -75,13 +79,15 @@ export class Game {
     const line = (text: string, y: number, color?: string, size?: number) =>
       drawText(ctx, text, WIDTH / 2, y, color, size, 'center');
 
+    const { touch } = this.input;
     if (this.screen === 'title') {
       drawBackground(ctx, this.tick);
       line('SHOOTERGAME', 66, '#7ad7ff', 30);
-      if (this.tick % 60 < 40) line('PRESS ENTER', 108, '#ffe07a', 10);
-      line('MOVE  ARROWS / WASD', 138, '#a9b8e8');
-      line('FIRE  SPACE / Z     POWER UP  X / SHIFT', 150, '#a9b8e8');
-      line('PAUSE  P / ENTER    MUTE  M', 162, '#a9b8e8');
+      if (this.tick % 60 < 40) line(touch ? 'TAP TO START' : 'PRESS ENTER', 108, '#ffe07a', 10);
+      const help = touch
+        ? ['DRAG ANYWHERE TO MOVE', 'YOUR SHIP FIRES BY ITSELF', 'TAP THE ROUND BUTTON TO POWER UP']
+        : ['MOVE  ARROWS / WASD', 'FIRE  SPACE / Z     POWER UP  X / SHIFT', 'PAUSE  P / ENTER    MUTE  M'];
+      help.forEach((text, i) => line(text, 138 + i * 12, '#a9b8e8'));
       line(`HI ${String(this.highScore).padStart(6, '0')}`, 190);
       return;
     }
@@ -89,10 +95,12 @@ export class Game {
     if (this.screen === 'playing') return;
     ctx.fillStyle = 'rgba(5, 6, 15, 0.6)';
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    if (this.screen === 'paused') line('PAUSED', HEIGHT / 2, '#ffe07a', 16);
-    else {
+    if (this.screen === 'paused') {
+      line('PAUSED', HEIGHT / 2, '#ffe07a', 16);
+      if (touch) line('TAP TO RESUME', HEIGHT / 2 + 18, '#ffe07a', 10);
+    } else {
       line('GAME OVER', HEIGHT / 2 - 10, '#ff4d5e', 20);
-      line('PRESS ENTER', HEIGHT / 2 + 14, '#ffe07a', 10);
+      line(touch ? 'TAP TO CONTINUE' : 'PRESS ENTER', HEIGHT / 2 + 14, '#ffe07a', 10);
     }
   }
 }

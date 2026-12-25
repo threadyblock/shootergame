@@ -2,17 +2,42 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Shootergame</title>
     <link rel="icon" href="data:," />
     <style>
       html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
       body { display: grid; place-items: center; }
+      html, body {
+        touch-action: none; overscroll-behavior: none;
+        user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+      }
       canvas { image-rendering: pixelated; display: block; }
+
+      [hidden] { display: none !important; }
+      #touch div { position: fixed; box-sizing: border-box; font: bold 12px ui-monospace, Menlo, Consolas, monospace; }
+      #power, #pause {
+        display: grid; place-items: center; border-radius: 50%; touch-action: none;
+        color: #a9b8e8; background: rgba(29, 39, 71, 0.6); border: 2px solid rgba(169, 184, 232, 0.5);
+      }
+      /* Raised to stay clear of the host's badge in the bottom corner. */
+      #power { width: 76px; height: 76px; right: max(8px, env(safe-area-inset-right)); bottom: 84px; }
+      #power.ready { color: #05060f; background: #ffb02e; border-color: #ffe07a; }
+      #power:active, #pause:active { filter: brightness(1.4); }
+      #pause { width: 44px; height: 44px; right: max(8px, env(safe-area-inset-right)); top: max(36px, env(safe-area-inset-top)); }
+      #stick { left: 0; top: 0; pointer-events: none; }
+      #ring, #knob { border-radius: 50%; }
+      #ring { width: 104px; height: 104px; margin: -52px; border: 2px solid rgba(169, 184, 232, 0.4); }
+      #knob { width: 44px; height: 44px; margin: -22px; background: rgba(169, 184, 232, 0.4); }
     </style>
   </head>
   <body>
     <canvas id="game" aria-label="Shootergame, a side-scrolling space shooter"></canvas>
+    <div id="touch" hidden>
+      <div id="stick" hidden><div id="ring"></div><div id="knob"></div></div>
+      <div id="pause" role="button" aria-label="Pause">II</div>
+      <div id="power" role="button" aria-label="Activate power-up">POWER</div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

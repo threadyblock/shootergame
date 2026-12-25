@@ -15,13 +15,13 @@ npm run build    # type-check and build to dist/
 
 ## Controls
 
-| Action | Keyboard | Gamepad |
-| --- | --- | --- |
-| Move | Arrows / WASD | D-pad / left stick |
-| Fire (hold) | Space / Z | A |
-| Activate power-up | X / Shift | B / X |
-| Start / pause | Enter / P / Esc | Start |
-| Mute | M | |
+| Action | Keyboard | Gamepad | Touch |
+| --- | --- | --- | --- |
+| Move | Arrows / WASD | D-pad / left stick | Drag anywhere |
+| Fire (hold) | Space / Z | A | Automatic |
+| Activate power-up | X / Shift | B / X | Round button |
+| Start / pause | Enter / P / Esc | Start | Tap / pause button |
+| Mute | M | | |
 
 ## How it plays
 
@@ -37,7 +37,7 @@ npm run build    # type-check and build to dist/
 | --- | --- |
 | `src/main.ts` | Canvas setup and wiring |
 | `src/config.ts` | Resolution, scroll speed, lives |
-| `src/engine/` | Fixed-timestep loop, input, synth audio |
+| `src/engine/` | Fixed-timestep loop, keyboard/gamepad/touch input, synth audio |
 | `src/game/game.ts` | Title, playing, paused and game-over screens |
 | `src/game/world.ts` | The simulation: player, enemies, boss, collisions |
 | `src/game/stage.ts` | Level data: terrain, enemy waves, checkpoints |
@@ -51,5 +51,4 @@ The simulation doesn't touch the DOM, so the tests run it headlessly. To change 
 - More stages, each with its own boss and enemies
 - Music and richer sound effects
 - Difficulty and balance tuning
-- Touch controls
 - Online play link via GitHub Pages

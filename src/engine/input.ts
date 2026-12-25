@@ -25,6 +25,10 @@ const PAD_BUTTONS: Record<number, Action> = {
 const DEADZONE = 0.35;
 
 export class Input implements InputState {
+  /** True while the player is using touch rather than keys. */
+  touch = false;
+  /** Actions held by on-screen controls. */
+  readonly virtual = new Set<Action>();
   private keys = new Set<string>();
   /** Key taps since the last step, so a tap shorter than one step still counts. */
   private tapped = new Set<Action>();
@@ -36,6 +40,7 @@ export class Input implements InputState {
       const action = KEYS[e.code];
       if (!action || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault();
+      this.touch = false;
       if (!e.repeat) this.tapped.add(action);
       this.keys.add(e.code);
     });
@@ -43,11 +48,17 @@ export class Input implements InputState {
     target.addEventListener('blur', () => this.keys.clear());
   }
 
+  /** Register a momentary press from an on-screen control. */
+  tap(action: Action): void {
+    this.tapped.add(action);
+  }
+
   /** Call once at the start of each simulation step. */
   poll(): void {
     this.previous = this.current;
     this.current = new Set(this.tapped);
     this.tapped.clear();
+    for (const action of this.virtual) this.current.add(action);
     for (const code of this.keys) this.current.add(KEYS[code]);
     for (const pad of navigator.getGamepads?.() ?? []) {
       if (!pad) continue;
