@@ -6,7 +6,7 @@ import { activatePowerUp, BURGERS, collectToken, newLoadout } from './powerups';
 import { JUICE, produceFor } from './produce';
 import { lastCheckpoint, terrainAt, type Spawn, type Stage } from './stage';
 import {
-  overlaps, type Boss, type Box, type Bullet, type Enemy, type EnemyKind,
+  overlaps, type Boss, type Box, type Bullet, type BulletLook, type Enemy, type EnemyKind,
   type Particle, type Puff, type Shot, type SoundName, type Squad, type Token,
 } from './types';
 
@@ -23,10 +23,18 @@ const ENEMY_STATS: Record<EnemyKind, { hp: number; hw: number; hh: number; score
 
 export const BOSS_CORE_HP = 36;
 const BOSS_PLATE_HP = 5;
-/** Horizontal offsets, from the boss centre, of the plates shielding the core. */
-export const BOSS_PLATE_X = [-26, -18, -10];
-/** Half height of the channel leading to the core. */
+/** Horizontal offsets, from the boss centre, of the teeth (plates) shielding her tongue (core). */
+export const BOSS_PLATE_X = [-14, -4, 6];
+const BOSS_CORE_X = 12;
+/** Half height of the mouth, the only place she can be hurt. */
 export const BOSS_CHANNEL = 9;
+export const BOSS_LINE = 'I am Auntie Sarah, I smell like beef and cheese!!!';
+/** Steps after the boss appears between which she introduces herself. She fights once finished. */
+const BOSS_TALK = { from: 75, until: 315 };
+
+export function isBossTalking(boss: Boss): boolean {
+  return boss.age >= BOSS_TALK.from && boss.age < BOSS_TALK.until;
+}
 
 /**
  * The whole game simulation. It has no DOM, canvas or audio dependencies, so it can be
@@ -56,7 +64,8 @@ export class World {
   respawning = 0;
   gameOver = false;
   tick = 0;
-  sounds: SoundName[] = [];
+  /** Sounds since last drained; 'taunt' asks for the boss's line to be spoken. */
+  sounds: (SoundName | 'taunt')[] = [];
 
   private nextSpawn = 0;
   private fireCooldown = 0;
@@ -248,7 +257,7 @@ export class World {
     }
     if (this.distance >= this.stage.length && !this.boss) {
       this.boss = {
-        x: WIDTH + 50, y: PLAY_HEIGHT / 2, hw: 34, hh: 28,
+        x: WIDTH + 50, y: PLAY_HEIGHT / 2, hw: 34, hh: 30,
         hp: BOSS_CORE_HP, plates: BOSS_PLATE_X.map(() => BOSS_PLATE_HP), age: 0,
       };
     }
@@ -308,14 +317,14 @@ export class World {
     if (this.random() < chance * (1 + this.loop * 0.5)) this.fireAtPlayer(e.x, e.y);
   }
 
-  private fireAtPlayer(x: number, y: number): void {
+  private fireAtPlayer(x: number, y: number, look: BulletLook = 'seed', size = 2.5): void {
     const angle = Math.atan2(this.player.y - y, this.player.x - x);
     const speed = 1.7 + this.loop * 0.3;
-    this.addBullet(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed);
+    this.addBullet(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed, look, size, size);
   }
 
-  private addBullet(x: number, y: number, vx: number, vy: number, hw = 2.5, hh = 2.5): void {
-    this.bullets.push({ x, y, vx, vy, hw, hh, dead: false });
+  private addBullet(x: number, y: number, vx: number, vy: number, look: BulletLook, hw: number, hh: number): void {
+    this.bullets.push({ x, y, vx, vy, look, hw, hh, dead: false });
   }
 
   private damageEnemy(e: Enemy, damage: number): void {
@@ -340,31 +349,37 @@ export class World {
     const b = this.boss;
     if (!b) return;
     b.age++;
+    if (b.age === BOSS_TALK.from) this.sounds.push('taunt');
     const restX = WIDTH - 56;
     if (b.x > restX) {
       b.x -= 0.8;
       return;
     }
-    b.y = PLAY_HEIGHT / 2 + Math.sin((b.age - 130) * 0.012) * 50;
+    const fighting = b.age - BOSS_TALK.until;
+    if (fighting < 0) return;
+    b.y = PLAY_HEIGHT / 2 + Math.sin(fighting * 0.012) * 50;
     if (this.respawning > 0) return;
     if (b.age % Math.max(50, 80 - this.loop * 10) === 0) {
-      for (const dy of [-24, -12, 12, 24]) this.addBullet(b.x - 34, b.y + dy, -3.2, 0, 6, 3);
+      for (const dy of [-26, -13, 13, 26]) this.addBullet(b.x - 34, b.y + dy, -3, 0, 'poop', 5, 4);
+      this.sounds.push('toot');
+    }
+    if (b.age % 130 === 0) {
+      this.fireAtPlayer(b.x - 24, b.y, 'cheese', 4);
       this.sounds.push('spit');
     }
-    if (b.age % 130 === 0) this.fireAtPlayer(b.x - 34, b.y);
   }
 
-  /** The hull absorbs everything except shots down the central channel. */
+  /** Her body absorbs everything except shots into the mouth, and she can't be hurt until she's done talking. */
   private hitBoss(b: Boss, shot: Shot): void {
     const front = shot.x + shot.hw;
-    if (Math.abs(shot.y - b.y) <= BOSS_CHANNEL) {
+    if (b.age >= BOSS_TALK.until && Math.abs(shot.y - b.y) <= BOSS_CHANNEL) {
       const plate = b.plates.findIndex((hp) => hp > 0);
-      const targetX = b.x + (plate === -1 ? 0 : BOSS_PLATE_X[plate]);
-      if (front < targetX) return; // Still travelling down the channel.
+      const targetX = b.x + (plate === -1 ? BOSS_CORE_X : BOSS_PLATE_X[plate]);
+      if (front < targetX) return; // Still on its way into the mouth.
       if (plate === -1) b.hp -= shot.damage;
       else b.plates[plate] -= shot.damage;
       this.sounds.push('hit');
-      this.explode(targetX, shot.y, 3, plate === -1 ? '#ffe07a' : '#fff6d8');
+      this.explode(targetX, shot.y, 3, plate === -1 ? '#ff7a9c' : '#ffffff');
     }
     shot.dead = true;
     if (b.hp <= 0) this.defeatBoss(b);
@@ -372,10 +387,10 @@ export class World {
 
   private defeatBoss(b: Boss): void {
     for (let i = 0; i < 5; i++) {
-      this.explode(b.x + (this.random() - 0.5) * 60, b.y + (this.random() - 0.5) * 50, 25, '#ff8a1f');
+      this.explode(b.x + (this.random() - 0.5) * 60, b.y + (this.random() - 0.5) * 50, 25, '#8a5230');
     }
     this.addScore(10000);
-    this.sounds.push('clear');
+    this.sounds.push('clear', 'blast');
     this.loop++;
     this.startFrom(0);
     this.invulnerable = INVULNERABLE_STEPS;

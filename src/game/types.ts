@@ -16,7 +16,8 @@ export interface Shot extends Box {
   dead: boolean;
 }
 
-export interface Bullet extends Box { vx: number; vy: number; dead: boolean }
+export type BulletLook = 'seed' | 'poop' | 'cheese';
+export interface Bullet extends Box { vx: number; vy: number; look: BulletLook; dead: boolean }
 
 export type EnemyKind = 'fan' | 'rusher' | 'carrier' | 'turret';
 

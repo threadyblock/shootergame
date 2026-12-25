@@ -32,7 +32,7 @@ npm run build    # type-check and build to dist/
 - The pig farts as it flies, and lets out a big one with every token. It's just for show.
 - The shield absorbs five hits, but not terrain.
 - Losing a pig costs all upgrades and returns you to the last checkpoint.
-- The boss is a giant pumpkin: throw burgers into its mouth to break its teeth, then put out the candle. The stage then repeats, harder.
+- The boss is Auntie Sarah, a giant poop. Once she has introduced herself, throw burgers into her mouth to knock out her teeth, then hit her tongue. The stage then repeats, harder.
 
 ## Code layout
 

@@ -39,6 +39,7 @@ export class Audio {
   private musicOn = false;
   private step = 0;
   private nextStepAt = 0;
+  private speech?: SpeechSynthesisUtterance;
 
   /** Browsers only allow audio after a user gesture, so call this from one. */
   unlock(): void {
@@ -51,18 +52,23 @@ export class Audio {
       music.gain.value = MUSIC_VOLUME;
       music.connect(master);
       this.output = { ctx, master, music };
+      // iOS only allows speech later on if something was first spoken from a gesture.
+      window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
     }
     if (!document.hidden) void this.output.ctx.resume();
   }
 
   /** Silence everything while the page is in the background. */
   setHidden(hidden: boolean): void {
-    if (hidden) void this.output?.ctx.suspend();
-    else void this.output?.ctx.resume();
+    if (hidden) {
+      this.stopSpeaking();
+      void this.output?.ctx.suspend();
+    } else void this.output?.ctx.resume();
   }
 
   toggleMute(): void {
     this.muted = !this.muted;
+    if (this.muted) this.stopSpeaking();
     if (this.output) this.output.master.gain.setTargetAtTime(this.muted ? 0 : 1, this.output.ctx.currentTime, 0.02);
     try {
       localStorage.setItem(MUTE_KEY, this.muted ? 'yes' : 'no');
@@ -76,6 +82,37 @@ export class Audio {
     EFFECTS[name](this.output.ctx, this.output.master, this.output.ctx.currentTime);
   }
 
+  /** Say a line aloud with the device's own voice, where it has one, over quieter music. */
+  speak(text: string): void {
+    const synth = window.speechSynthesis;
+    if (!synth || this.muted) return;
+    this.stopSpeaking();
+    const speech = new SpeechSynthesisUtterance(text);
+    speech.lang = 'en-US';
+    speech.pitch = 1.4;
+    speech.onend = speech.onerror = () => {
+      if (this.speech !== speech) return;
+      this.speech = undefined;
+      this.fadeMusic();
+    };
+    this.speech = speech;
+    this.fadeMusic();
+    synth.speak(speech);
+  }
+
+  private stopSpeaking(): void {
+    if (!this.speech) return;
+    this.speech = undefined;
+    window.speechSynthesis.cancel();
+    this.fadeMusic();
+  }
+
+  private fadeMusic(): void {
+    if (!this.output) return;
+    const volume = !this.musicOn ? 0 : this.speech ? MUSIC_VOLUME * 0.25 : MUSIC_VOLUME;
+    this.output.music.gain.setTargetAtTime(volume, this.output.ctx.currentTime, 0.03);
+  }
+
   /** Call every step with whether the music should be playing. It resumes where it left off. */
   updateMusic(on: boolean): void {
     if (!this.output || this.output.ctx.state !== 'running') return;
@@ -83,7 +120,8 @@ export class Audio {
     const now = ctx.currentTime;
     if (on !== this.musicOn) {
       this.musicOn = on;
-      music.gain.setTargetAtTime(on ? MUSIC_VOLUME : 0, now, 0.03);
+      if (!on) this.stopSpeaking();
+      this.fadeMusic();
     }
     if (!on) return;
     // Also skips forward after a long stall instead of playing the backlog at once.

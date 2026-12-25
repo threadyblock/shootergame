@@ -7,7 +7,7 @@ import { drawLogo, TITLE } from './logo';
 import { BURGERS } from './powerups';
 import { drawPig, drawText, drawWorld } from './render';
 import { STAGE_1 } from './stage';
-import { World } from './world';
+import { BOSS_LINE, World } from './world';
 
 /** Steps before game over can be dismissed, so a frantic tap doesn't skip it. */
 const GAME_OVER_HOLD = 45;
@@ -69,7 +69,10 @@ export class Game {
           break;
         }
         this.world.step(input);
-        for (const sound of this.world.sounds.splice(0)) this.audio.play(sound);
+        for (const sound of this.world.sounds.splice(0)) {
+          if (sound === 'taunt') this.audio.speak(BOSS_LINE);
+          else this.audio.play(sound);
+        }
         this.highScore = Math.max(this.highScore, this.world.score);
         if (this.world.gameOver) {
           saveHighScore(this.highScore);

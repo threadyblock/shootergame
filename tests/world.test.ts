@@ -3,7 +3,7 @@ import { PLAY_HEIGHT, RESPAWN_STEPS, START_LIVES } from '../src/config';
 import type { Action, InputState } from '../src/engine/input';
 import { BURGERS } from '../src/game/powerups';
 import { lastCheckpoint, STAGE_1, terrainAt, type Stage } from '../src/game/stage';
-import { World } from '../src/game/world';
+import { isBossTalking, World } from '../src/game/world';
 
 const hold = (...actions: Action[]): InputState => ({
   held: (a) => actions.includes(a),
@@ -62,7 +62,7 @@ test('being hit costs a life and power-ups, then returns to the checkpoint', () 
   const world = new World({ ...EMPTY, checkpoints: [0, 50] }, calm);
   run(world, 200);
   world.loadout.speed = 3;
-  world.bullets.push({ ...world.player, vx: 0, vy: 0, dead: false });
+  world.bullets.push({ ...world.player, vx: 0, vy: 0, look: 'seed', dead: false });
   run(world, 1);
   expect(world.lives).toBe(START_LIVES - 1);
   expect(world.loadout.speed).toBe(0);
@@ -75,7 +75,7 @@ test('a shield absorbs a bullet', () => {
   const world = new World(EMPTY, calm);
   world.invulnerable = 0;
   world.loadout.shield = 2;
-  world.bullets.push({ ...world.player, vx: 0, vy: 0, dead: false });
+  world.bullets.push({ ...world.player, vx: 0, vy: 0, look: 'seed', dead: false });
   run(world, 1);
   expect(world.lives).toBe(START_LIVES);
   expect(world.loadout.shield).toBe(1);
@@ -117,4 +117,22 @@ test('touching a token upgrades the burger', () => {
   run(world, 1);
   expect(world.loadout.burger).toBe(1);
   expect(world.tokens).toHaveLength(0);
+});
+
+test('the boss introduces herself once before fighting', () => {
+  const world = new World({ ...EMPTY, length: 1 }, calm);
+  let taunts = 0;
+  let spokeAt = 0;
+  for (let i = 0; i < 700 && world.bullets.length === 0; i++) {
+    world.invulnerable = 10;
+    world.step(hold('fire'));
+    if (world.sounds.splice(0).includes('taunt')) {
+      taunts++;
+      spokeAt = i;
+    }
+    if (world.boss && isBossTalking(world.boss)) expect(world.boss.plates).toEqual([5, 5, 5]);
+    if (world.bullets.length) expect(i - spokeAt).toBeGreaterThan(200);
+  }
+  expect(taunts).toBe(1);
+  expect(world.bullets.length).toBeGreaterThan(0);
 });

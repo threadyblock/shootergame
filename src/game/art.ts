@@ -9,6 +9,8 @@ export interface Sprite { image: HTMLCanvasElement; width: number; height: numbe
 /** Pixels per game unit in the cached images. */
 const DETAIL = 6;
 const INK = '#3b1233';
+const BROWN = '#8a5230';
+const BROWN_SHINE = '#b87b4e';
 
 /** Coordinates inside `draw` are centred on the sprite. */
 function sprite(width: number, height: number, draw: Drawing): Sprite {
@@ -301,9 +303,28 @@ const PRODUCE: Record<Produce, [number, number, Drawing]> = {
   }],
 };
 
-const seed = (rx: number, ry: number): Drawing => (c) => {
-  oval(c, '#fff6d8', 0, 0, rx, ry);
-  oval(c, '#ffffff', -rx * 0.3, -ry * 0.3, rx * 0.35, ry * 0.25, false);
+const seed: Drawing = (c) => {
+  oval(c, '#fff6d8', 0, 0, 2.7);
+  oval(c, '#ffffff', -0.8, -0.8, 0.9, 0.7, false);
+};
+
+const miniPoop: Drawing = (c) => {
+  c.scale(0.2, 0.2);
+  c.translate(0, 5);
+  c.lineWidth = 4;
+  swirl(c, BROWN, BROWN_SHINE);
+  for (const x of [-9, 9]) {
+    oval(c, '#ffffff', x, -4, 7, 8, false);
+    oval(c, INK, x - 2, -3, 3.4, 4, false);
+  }
+};
+
+const cheese: Drawing = (c) => {
+  polygon(c, '#ffd02e', [[-6.5, 1], [5, -5], [6.5, 1], [6.5, 5], [-6.5, 5]]);
+  line(c, INK, 0.7, () => { c.moveTo(-6.5, 1); c.lineTo(6.5, 1); });
+  oval(c, '#e0a800', -2, 3, 1.1, 1.1, false);
+  oval(c, '#e0a800', 3, 3.2, 0.8, 0.8, false);
+  oval(c, '#e0a800', 3, -1.5, 1.1, 0.8, false);
 };
 
 const puff: Drawing = (c) => {
@@ -320,9 +341,12 @@ export const ART = {
   fry: sprite(14, 5, fry),
   ring: sprite(12, 12, ring),
   token: sprite(18, 18, token),
-  seed: sprite(8, 8, seed(2.7, 2.7)),
   puff: sprite(20, 18, puff),
-  bigSeed: sprite(16, 9, seed(6.6, 3.2)),
+  bullets: {
+    seed: sprite(8, 8, seed),
+    poop: sprite(18, 18, miniPoop),
+    cheese: sprite(16, 14, cheese),
+  },
   produce: Object.fromEntries(
     Object.entries(PRODUCE).map(([name, [w, h, draw]]) => [name, sprite(w, h, draw)]),
   ) as Record<Produce, Sprite>,
@@ -338,51 +362,88 @@ export function stamp(c: Ctx, { image, width, height }: Sprite, x: number, y: nu
   c.restore();
 }
 
-/** Giant pumpkin, facing left. Its mouth is the channel to the candle, and its teeth are the plates. */
-export function drawPumpkin(
-  c: Ctx, mouth: number, teeth: { x: number; alive: boolean }[], hurt: number, age: number,
+/** The emoji's three-tier swirl, shared by the boss and what she throws. */
+function swirl(c: Ctx, fill: string, shine: string): void {
+  shape(c, fill, () => {
+    c.moveTo(-10, -24);
+    c.bezierCurveTo(-6, -31, 1, -31, -2, -40);
+    c.bezierCurveTo(9, -38, 16, -30, 12, -23);
+    c.closePath();
+  });
+  oval(c, fill, 0, -19, 20, 10);
+  oval(c, fill, 0, -1, 29, 14);
+  oval(c, fill, 0, 17, 36, 13.5);
+  // Cover the outlines where the tiers meet, so they read as one squishy pile.
+  oval(c, fill, 1, -24, 9, 5, false);
+  oval(c, fill, 0, -10, 16, 6, false);
+  oval(c, fill, 0, 9, 25, 6, false);
+  oval(c, shine, -14, -23, 3.4, 1.8, false, -0.5);
+  oval(c, shine, -23, -5, 3.6, 2, false, -0.6);
+  oval(c, shine, -29, 13, 4, 2.2, false, -0.5);
+}
+
+/** Auntie Sarah. Her teeth and tongue are the targets. */
+export function drawAuntieSarah(
+  c: Ctx, mouth: number, teeth: { x: number; alive: boolean }[], hurt: number, age: number, talking: boolean,
 ): void {
   c.save();
-  c.lineWidth = 1.4;
+  c.lineWidth = 1.5;
   c.lineJoin = c.lineCap = 'round';
   c.strokeStyle = INK;
-  shape(c, '#3f8f3c', () => {
-    c.moveTo(-5, -24);
-    c.quadraticCurveTo(-3, -34, 6, -37);
-    c.lineTo(11, -33);
-    c.quadraticCurveTo(5, -30, 6, -24);
-    c.closePath();
-  });
-  oval(c, '#e8650c', -18, 1, 17, 25);
-  oval(c, '#e8650c', 18, 1, 17, 25);
-  oval(c, '#f57c14', 0, 1, 19, 28);
-  oval(c, '#ff9430', -10, -17, 5, 3, false, -0.5);
 
-  // Mouth, open to the left and cut to the pumpkin's own outline.
+  // Wafting stink lines.
+  for (const x of [-30, 31]) {
+    line(c, 'rgba(190, 240, 90, 0.85)', 2, () => {
+      for (let i = 0; i <= 10; i++) c.lineTo(x + Math.sin(i * 0.9 + age * 0.06) * 3, -14 - i * 2.4);
+    });
+  }
+  swirl(c, BROWN, BROWN_SHINE);
+
+  // Big emoji eyes, which narrow as she gets hurt.
+  for (const x of [-8, 8]) {
+    oval(c, '#ffffff', x, -18, 6.6, 7.6 - hurt * 2.5);
+    oval(c, INK, x - 1.6, -17.4, 3, 3.6 - hurt, false);
+    oval(c, '#ffffff', x - 2.6, -19, 1, 1, false);
+  }
+
+  // Mouth: a wide grin that flaps while she talks.
+  const open = talking ? mouth * (0.65 + 0.35 * Math.sin(age * 0.45)) : mouth;
+  const grin = () => {
+    c.moveTo(-21, -open);
+    c.lineTo(21, -open);
+    c.bezierCurveTo(20, open * 1.5, -20, open * 1.5, -21, -open);
+    c.closePath();
+  };
+  shape(c, '#571a2e', grin);
   c.save();
   c.beginPath();
-  c.ellipse(-18, 1, 17, 25, 0, 0, Math.PI * 2);
-  c.rect(-12, -30, 40, 60);
+  grin();
   c.clip();
-  shape(c, '#571a2e', () => {
-    c.moveTo(-40, -mouth - 5);
-    c.quadraticCurveTo(-14, -mouth + 2, 8, -mouth);
-    c.quadraticCurveTo(16, 0, 8, mouth);
-    c.quadraticCurveTo(-14, mouth - 2, -40, mouth + 5);
+  oval(c, `hsl(345, 95%, ${64 - hurt * 14}%)`, 10, open * 0.75, 10 + Math.sin(age * 0.08), 6);
+  c.restore();
+  for (const { x, alive } of teeth) {
+    if (alive) shape(c, '#ffffff', () => c.roundRect(x - 1, -open, 9, open * 1.15, [0, 0, 2, 2]));
+  }
+  c.restore();
+}
+
+/** Speech bubble with its tail pointing right, towards the speaker. */
+export function drawBubble(c: Ctx, x: number, y: number, width: number, height: number): void {
+  c.save();
+  c.lineWidth = 2;
+  c.lineJoin = 'round';
+  c.strokeStyle = INK;
+  const r = 9;
+  shape(c, '#ffffff', () => {
+    c.moveTo(x + r, y);
+    c.arcTo(x + width, y, x + width, y + height, r);
+    c.lineTo(x + width, y + height * 0.45);
+    c.lineTo(x + width + 18, y + height * 0.8);
+    c.lineTo(x + width, y + height * 0.72);
+    c.arcTo(x + width, y + height, x, y + height, r);
+    c.arcTo(x, y + height, x, y, r);
+    c.arcTo(x, y, x + width, y, r);
     c.closePath();
   });
-  c.restore();
-  // Candle flame: a slow pulse that turns redder as it takes damage.
-  const pulse = 1 + Math.sin(age * 0.08) * 0.08;
-  oval(c, `hsl(${45 - hurt * 40}, 100%, 60%)`, 4, 0, 6 * pulse, 7.4 * pulse);
-  oval(c, '#fffbd6', 4, 1.4, 2.8, 3.8, false);
-  for (const { x, alive } of teeth) {
-    if (alive) shape(c, '#fff6d8', () => c.roundRect(x, -mouth + 0.5, 5, mouth * 2 - 1, 1.4));
-  }
-
-  // Scowling eyes.
-  for (const [x, slant] of [[-20, 1], [0, -1]]) {
-    polygon(c, '#ffe45c', [[x - 7, -13 - (slant > 0 ? 6 : 0)], [x + 7, -13 - (slant > 0 ? 0 : 6)], [x + slant * 3, -10.5]]);
-  }
   c.restore();
 }

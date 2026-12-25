@@ -1,8 +1,8 @@
 import { HUD_HEIGHT, PLAY_HEIGHT, WIDTH } from '../config';
-import { ART, drawPumpkin, stamp } from './art';
+import { ART, drawAuntieSarah, drawBubble, stamp } from './art';
 import { drawBackground } from './background';
 import { BURGERS, isAvailable, METER } from './powerups';
-import { BOSS_CHANNEL, BOSS_CORE_HP, BOSS_PLATE_X, type World } from './world';
+import { BOSS_CHANNEL, BOSS_CORE_HP, BOSS_LINE, BOSS_PLATE_X, isBossTalking, type World } from './world';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -118,9 +118,9 @@ export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
   if (boss) {
     ctx.save();
     ctx.translate(boss.x, boss.y);
-    drawPumpkin(
+    drawAuntieSarah(
       ctx, BOSS_CHANNEL, boss.plates.map((hp, i) => ({ x: BOSS_PLATE_X[i], alive: hp > 0 })),
-      1 - boss.hp / BOSS_CORE_HP, boss.age,
+      1 - boss.hp / BOSS_CORE_HP, boss.age, isBossTalking(boss),
     );
     ctx.restore();
   }
@@ -131,12 +131,23 @@ export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
   }
   drawPuffs(ctx, world);
   if (world.respawning === 0 && !world.gameOver) drawPlayer(ctx, world);
-  for (const b of world.bullets) stamp(ctx, b.hw > 4 ? ART.bigSeed : ART.seed, b.x, b.y);
+  for (const b of world.bullets) stamp(ctx, ART.bullets[b.look], b.x, b.y);
   for (const p of world.particles) {
     ctx.fillStyle = p.color;
     ctx.beginPath();
     ctx.arc(p.x, p.y, Math.min(2.2, p.life * 0.15), 0, Math.PI * 2);
     ctx.fill();
   }
+  if (boss && isBossTalking(boss)) drawBossLine(ctx);
   drawHud(ctx, world, highScore);
+}
+
+/** The boss's introduction, wrapped to three short lines. */
+function drawBossLine(ctx: Ctx): void {
+  const lines = BOSS_LINE.match(/.{1,19}(\s|$)/g) ?? [];
+  const [x, y, width] = [104, 26, 152];
+  drawBubble(ctx, x, y, width, lines.length * 14 + 10);
+  lines.forEach((text, i) => {
+    drawText(ctx, text.trim(), x + width / 2, y + 12.5 + i * 14, '#3b1233', 11, 'center', false);
+  });
 }
