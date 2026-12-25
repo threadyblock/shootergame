@@ -1,3 +1,4 @@
+import type { TuneName } from '../engine/song';
 import type { ThemeName } from './background';
 import type { BossName } from './bosses';
 import type { Cast } from './cast';
@@ -16,6 +17,7 @@ export interface Spawn {
 
 export interface Stage {
   theme: ThemeName;
+  music: TuneName;
   cast: Cast;
   boss: BossName;
   /** The end of the game: a single, bigger boss fight instead of a numbered level. */
@@ -32,6 +34,7 @@ export interface Stage {
 
 const STAGE_1: Stage = {
   theme: 'sunset',
+  music: 'march',
   cast: 'produce',
   boss: 'sarah',
   length: 4200, // Far enough past the last terrain for the boss arena to be clear.
@@ -86,6 +89,7 @@ const STAGE_1: Stage = {
 
 const STAGE_2: Stage = {
   theme: 'lagoon',
+  music: 'jig',
   cast: 'butterflies',
   boss: 'richard',
   length: 4200,
@@ -139,6 +143,7 @@ const STAGE_2: Stage = {
 
 const STAGE_3: Stage = {
   theme: 'twilight',
+  music: 'disco',
   cast: 'takeout',
   boss: 'kelly',
   length: 4200,
@@ -191,6 +196,7 @@ const STAGE_3: Stage = {
 /** A short breather with some tokens, then the last boss. */
 const FINALE: Stage = {
   theme: 'rainbow',
+  music: 'finale',
   cast: 'takeout',
   boss: 'boba',
   finale: true,

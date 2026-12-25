@@ -44,6 +44,7 @@ const SEATS: Record<Voice, { pan: number; echo: number; level: number; pumps?: b
   stab: { pan: 0.15, echo: 0.25, level: 0.1, pumps: true },
   hoover: { pan: 0, echo: 0.25, level: 0.13, pumps: true },
   piano: { pan: -0.1, echo: 0.3, level: 0.1, pumps: true },
+  lead: { pan: -0.05, echo: 0.35, level: 0.09, pumps: true },
   riser: { pan: 0, echo: 0.2, level: 1.3 },
 };
 
@@ -166,9 +167,9 @@ function noiseBuffer(ctx: BaseAudioContext, seconds: number, channels: number, l
 }
 
 /** Play a few steps of a tune into a new recording, with room at the end for the echo. */
-function recordStretch(steps: Note[][], stepSeconds: number): Promise<AudioBuffer> {
+async function recordStretch(steps: Note[][], stepSeconds: number): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(2, Math.ceil((steps.length * stepSeconds + TAIL) * SAMPLE_RATE), SAMPLE_RATE);
-  const hall: Hall = { ctx, noise: noiseBuffer(ctx, 2, 1, () => 1) };
+  const hall: Hall = { ctx, noise: hissing ??= noiseBuffer(ctx, 2, 1, () => 1) };
 
   // The echo of a concert hall, made from fading noise.
   const reverb = ctx.createConvolver();
@@ -202,7 +203,8 @@ function recordStretch(steps: Note[][], stepSeconds: number): Promise<AudioBuffe
     }
     return input;
   };
-  steps.forEach((notes, step) => {
+  for (const [step, notes] of steps.entries()) {
+    if (step % 4 === 3) await breathe();
     for (const note of notes) {
       let out = seat(note.voice);
       if (note.level !== undefined) {
@@ -213,12 +215,23 @@ function recordStretch(steps: Note[][], stepSeconds: number): Promise<AudioBuffe
       }
       perform(hall, out, step * stepSeconds, note, stepSeconds);
     }
-  });
+  }
   return ctx.startRendering();
 }
 
-/** The same echo for every stretch, so the joins can't be heard. */
+/** The same noise and echo for every stretch, so the joins can't be heard. */
+let hissing: AudioBuffer | undefined;
 let hallEcho: AudioBuffer | undefined;
+
+/** Let the game draw a frame. Tunes are still being recorded when play starts, so no step may hog the time. */
+async function breathe(): Promise<void> {
+  if (performance.now() - breathedAt < 7) return;
+  await new Promise((resolve) => setTimeout(resolve));
+  breathedAt = performance.now();
+}
+let breathedAt = 0;
+/** Samples to work through between breaths. */
+const GULP = 50_000;
 
 /** One loop of a tune, as loud as the instruments happen to add up to. */
 export async function mix({ steps, stepSeconds }: Tune): Promise<AudioBuffer> {
@@ -233,7 +246,10 @@ export async function mix({ steps, stepSeconds }: Tune): Promise<AudioBuffer> {
       const from = take.getChannelData(channel);
       const to = master.getChannelData(channel);
       // Lay it over the last stretch's echo; the final echo wraps round to the start of the loop.
-      for (let i = 0; i < from.length; i++) to[(start + i) % length] += from[i];
+      for (let i = 0; i < from.length; i++) {
+        if (i % GULP === 0) await breathe();
+        to[(start + i) % length] += from[i];
+      }
     }
   }
   return master!;
@@ -244,9 +260,19 @@ export async function record(tune: Tune): Promise<AudioBuffer> {
   const master = await mix(tune);
   const channels = [0, 1].map((channel) => master.getChannelData(channel));
   let power = 0;
-  for (const data of channels) for (const v of data) power += v * v;
+  for (const data of channels) {
+    for (let i = 0; i < data.length; i++) {
+      if (i % GULP === 0) await breathe();
+      power += data[i] * data[i];
+    }
+  }
   const gain = LOUDNESS / Math.sqrt(power / (master.length * 2));
   // Rounds off the loudest peaks instead of letting them crackle.
-  for (const data of channels) for (let i = 0; i < data.length; i++) data[i] = Math.tanh(data[i] * gain);
+  for (const data of channels) {
+    for (let i = 0; i < data.length; i++) {
+      if (i % GULP === 0) await breathe();
+      data[i] = Math.tanh(data[i] * gain);
+    }
+  }
   return master;
 }

@@ -10,7 +10,7 @@ const hold = (...actions: Action[]): InputState => ({
   held: (a) => actions.includes(a),
   pressed: () => false,
 });
-const EMPTY: Stage = { theme: 'sunset', cast: 'produce', boss: 'sarah', length: 100000, checkpoints: [0], terrain: [[0, 0, 0]], spawns: [] };
+const EMPTY: Stage = { theme: 'sunset', music: 'march', cast: 'produce', boss: 'sarah', length: 100000, checkpoints: [0], terrain: [[0, 0, 0]], spawns: [] };
 /** Never triggers random enemy fire. */
 const calm = () => 0.999;
 
@@ -351,4 +351,8 @@ test('the graphics get fancier each level and stay that way', () => {
   }
   expect(seen).toEqual([1, 2, 3]);
   expect(upgrades).toBe(2);
+});
+
+test('every level has its own music', () => {
+  expect(new Set(STAGES.map(({ music }) => music)).size).toBe(STAGES.length);
 });

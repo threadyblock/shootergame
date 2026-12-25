@@ -42,7 +42,7 @@ npm run build    # type-check and build to dist/
 | --- | --- |
 | `src/main.ts` | Canvas setup and wiring |
 | `src/config.ts` | Resolution, scroll speed, lives |
-| `src/engine/` | Fixed-timestep loop, keyboard/gamepad/touch input, screen layout, synthesised sound effects and music (`song.ts` has the tunes: techno for the menus, a march, and a spooky one for boss fights; `orchestra.ts` and `rave.ts` play them) |
+| `src/engine/` | Fixed-timestep loop, keyboard/gamepad/touch input, screen layout, synthesised sound effects and music (`song.ts` has the tunes: techno for the menus, one for each level, and a spooky one for boss fights; `orchestra.ts` and `rave.ts` play them) |
 | `src/game/game.ts` | Title, playing, paused and game-over screens |
 | `src/game/win.ts` | The party for beating the last boss |
 | `src/game/world.ts` | The simulation: player, enemies, boss, collisions |

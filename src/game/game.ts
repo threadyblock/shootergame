@@ -83,7 +83,7 @@ export class Game {
     const { boss } = this.world;
     const facingBoss = boss && boss.defeated === undefined && (paused || this.screen === 'playing');
     const menu = this.screen === 'title' || this.screen === 'select';
-    this.audio.updateMusic(menu ? 'techno' : facingBoss ? 'spooky' : 'march', !paused);
+    this.audio.updateMusic(menu ? 'techno' : facingBoss && !this.world.stage.finale ? 'spooky' : this.world.stage.music, !paused);
 
     switch (this.screen) {
       case 'title':
@@ -149,6 +149,8 @@ export class Game {
       if (this.tick - this.chosenAt < CHOSEN_HOLD) return;
       this.world = new World(STAGES);
       this.world.hero = this.hero;
+      // While developing, ?level=2 in the address starts there (4 is the final boss).
+      if (import.meta.env.DEV) this.world.stageIndex = (Number(new URLSearchParams(location.search).get('level')) || 1) - 1;
       this.screen = 'playing';
       return;
     }

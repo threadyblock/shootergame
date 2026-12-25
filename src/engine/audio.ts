@@ -41,7 +41,9 @@ export class Audio {
   /** The tune being played, or the last one if the music is paused. */
   private tune: TuneName = 'march';
   /** Seconds into each tune to start from. */
-  private position: Record<TuneName, number> = { techno: 0, march: 0, spooky: 0 };
+  private position: Partial<Record<TuneName, number>> = {};
+  /** The level tune that a boss cut short. */
+  private interrupted?: TuneName;
   private playing?: { source: AudioBufferSourceNode; amp: GainNode; startedAt: number };
   private speech?: SpeechSynthesisUtterance;
 
@@ -52,7 +54,7 @@ export class Audio {
 
   private async recordTunes(): Promise<void> {
     try {
-      for (const name of ['techno', 'march', 'spooky'] as const) this.recordings[name] = await record(TUNES[name]);
+      for (const name of ['techno', 'march', 'spooky', 'jig', 'disco', 'finale'] as const) this.recordings[name] = await record(TUNES[name]);
     } catch (error) {
       console.warn('No music:', error); // The game is still fine without it.
     }
@@ -134,7 +136,7 @@ export class Audio {
   get beat(): number {
     if (!this.playing || this.tune !== 'techno') return 0;
     const beatSeconds = TUNES.techno.stepSeconds * 4;
-    const time = this.position.techno + this.output!.ctx.currentTime - this.playing.startedAt;
+    const time = (this.position.techno ?? 0) + this.output!.ctx.currentTime - this.playing.startedAt;
     return 1 - (time / beatSeconds) % 1;
   }
 
@@ -146,7 +148,7 @@ export class Audio {
     source.buffer = buffer;
     source.loop = true;
     source.connect(amp);
-    source.start(0, this.position[this.tune]);
+    source.start(0, this.position[this.tune] ?? 0);
     this.playing = { source, amp, startedAt: ctx.currentTime };
   }
 
@@ -157,7 +159,7 @@ export class Audio {
     const { source, amp, startedAt } = this.playing;
     amp.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
     source.stop(ctx.currentTime + 0.5);
-    this.position[this.tune] = (this.position[this.tune] + ctx.currentTime - startedAt) % source.buffer!.duration;
+    this.position[this.tune] = ((this.position[this.tune] ?? 0) + ctx.currentTime - startedAt) % source.buffer!.duration;
     this.playing = undefined;
   }
 
@@ -173,10 +175,12 @@ export class Audio {
       this.fadeMusic();
     }
     if (!on) return;
+    if (!this.recordings[tune]) tune = 'march'; // Still being recorded.
     if (tune !== this.tune) {
       this.stopTune();
-      // The march picks up where it left off after a boss. Everything else starts from the top.
-      if (this.tune !== 'spooky' || tune !== 'march') this.position[tune] = 0;
+      // A level's tune picks up where it left off after a boss. Everything else starts from the top.
+      if (tune !== this.interrupted) this.position[tune] = 0;
+      this.interrupted = tune === 'spooky' ? this.tune : undefined;
       this.tune = tune;
     }
     const recording = this.recordings[tune];

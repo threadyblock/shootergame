@@ -72,6 +72,12 @@ export function performRave(hall: Hall, out: AudioNode, at: number, { voice, fre
       }
       break;
     }
+    case 'lead': {
+      const tone = filter(hall, bowed(hall, out, at, length * 0.9, 0.008, 0.1), 'lowpass', 3800, 2);
+      for (const cents of [-8, 8]) oscillator(hall, tone, 'square', f, at, at + length + 0.15, cents);
+      oscillator(hall, tone, 'sawtooth', f / 2, at, at + length + 0.15);
+      break;
+    }
     case 'riser': {
       const amp = ctx.createGain();
       amp.gain.setValueAtTime(0.02, at);
