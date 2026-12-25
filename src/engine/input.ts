@@ -5,8 +5,8 @@ export interface InputState {
   held(action: Action): boolean;
   /** True only on the first step after the button goes down. */
   pressed(action: Action): boolean;
-  /** Analogue direction from a touch stick, with length up to 1. Replaces the direction buttons. */
-  readonly stick?: { x: number; y: number };
+  /** How far a thumb has moved since the last step, in world units. */
+  readonly drag?: { x: number; y: number };
 }
 
 const KEYS: Record<string, Action> = {
@@ -31,7 +31,8 @@ export class Input implements InputState {
   touch = false;
   /** Actions held by on-screen controls. */
   readonly virtual = new Set<Action>();
-  stick?: { x: number; y: number };
+  drag = { x: 0, y: 0 };
+  private dragging = { x: 0, y: 0 };
   private keys = new Set<string>();
   /** Key taps since the last step, so a tap shorter than one step still counts. */
   private tapped = new Set<Action>();
@@ -56,8 +57,16 @@ export class Input implements InputState {
     this.tapped.add(action);
   }
 
+  /** Report thumb movement, in world units. */
+  dragBy(x: number, y: number): void {
+    this.dragging.x += x;
+    this.dragging.y += y;
+  }
+
   /** Call once at the start of each simulation step. */
   poll(): void {
+    this.drag = this.dragging;
+    this.dragging = { x: 0, y: 0 };
     this.previous = this.current;
     this.current = new Set(this.tapped);
     this.tapped.clear();

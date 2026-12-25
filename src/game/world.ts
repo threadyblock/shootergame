@@ -12,6 +12,11 @@ import {
 } from './types';
 
 const ANNOUNCE_STEPS = 150;
+/** A thumb can move the pig this many times faster than the keys, so that it keeps up. */
+const TOUCH_BOOST = 2.5;
+/** Furthest the pig may lag behind the thumb, in px. */
+const MAX_OWED = 24;
+const TRAIL_STEP = 1.3 * ROOM;
 const PIGLET_SPACING = 14;
 const SPAWN_X = WIDTH + 16;
 const EXTRA_LIFE_EVERY = 20000;
@@ -85,6 +90,8 @@ export class World {
   private nextVisit = FIRST_VISIT_SCORE;
   private stageIndex = 0;
   private nextSpawn = 0;
+  /** Thumb movement the pig hasn't caught up with yet. */
+  private owed = { x: 0, y: 0 };
   private fireCooldown = 0;
   private ringCooldown = 0;
   private nextToot = 120;
@@ -145,23 +152,36 @@ export class World {
     if (this.invulnerable > 0) this.invulnerable--;
     let dx = Number(input.held('right')) - Number(input.held('left'));
     let dy = Number(input.held('down')) - Number(input.held('up'));
-    if (input.stick) {
-      dx = input.stick.x;
-      dy = input.stick.y;
-    } else if (dx && dy) {
+    if (dx && dy) {
       dx *= Math.SQRT1_2;
       dy *= Math.SQRT1_2;
     }
     const speed = (1.3 + this.loadout.speed * 0.45) * ROOM;
-    const x = Math.min(WIDTH - 18, Math.max(18, p.x + dx * speed));
-    const y = Math.min(PLAY_HEIGHT - 12, Math.max(12, p.y + dy * speed));
-    if (x !== p.x || y !== p.y) {
-      p.x = x;
-      p.y = y;
-      // Recorded only while moving, so piglets hold formation when the pig stops.
-      this.trail.unshift({ x, y });
-      this.trail.pop();
+    dx *= speed;
+    dy *= speed;
+    const { owed } = this;
+    if (input.drag) {
+      owed.x += input.drag.x;
+      owed.y += input.drag.y;
     }
+    const distance = Math.hypot(owed.x, owed.y);
+    if (distance > 0) {
+      const step = Math.min(1, (speed * TOUCH_BOOST) / distance);
+      dx = owed.x * step;
+      dy = owed.y * step;
+      // Forget what's left of a very fast swipe, or the pig would drift on after the thumb.
+      const keep = Math.min(1 - step, MAX_OWED / distance);
+      owed.x *= keep;
+      owed.y *= keep;
+    }
+    const x = Math.min(WIDTH - 18, Math.max(18, p.x + dx));
+    const y = Math.min(PLAY_HEIGHT - 12, Math.max(12, p.y + dy));
+    // Don't save up movement into the edge of the screen, so coming back is immediate.
+    if (x !== p.x + dx) owed.x = 0;
+    if (y !== p.y + dy) owed.y = 0;
+    p.x = x;
+    p.y = y;
+    this.extendTrail();
 
     if (input.pressed('power') && activatePowerUp(this.loadout)) this.sounds.push('power');
 
@@ -197,6 +217,19 @@ export class World {
       for (const t of throwers) {
         this.addShot({ kind: 'ring', x: t.x, y: t.y + 6, hw: 4, hh: 4, vx: 1.6, vy: 2.2, damage: 2 });
       }
+    }
+  }
+
+  /** Record the pig's path in even steps, only while moving, so piglets hold formation at any speed. */
+  private extendTrail(): void {
+    const { x, y } = this.player;
+    const from = this.trail[0];
+    const distance = Math.hypot(x - from.x, y - from.y);
+    if (distance < 1) return;
+    const points = Math.max(1, Math.round(distance / TRAIL_STEP));
+    for (let i = 1; i <= points; i++) {
+      this.trail.unshift({ x: from.x + ((x - from.x) * i) / points, y: from.y + ((y - from.y) * i) / points });
+      this.trail.pop();
     }
   }
 
@@ -273,6 +306,7 @@ export class World {
   }
 
   private resetTrail(): void {
+    this.owed = { x: 0, y: 0 };
     const { x, y } = this.player;
     this.trail = Array.from({ length: PIGLET_SPACING * 4 + 1 }, () => ({ x, y }));
   }

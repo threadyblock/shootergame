@@ -17,7 +17,7 @@ npm run build    # type-check and build to dist/
 
 | Action | Keyboard | Gamepad | Touch |
 | --- | --- | --- | --- |
-| Move | Arrows / WASD | D-pad / left stick | Drag anywhere |
+| Move | Arrows / WASD | D-pad / left stick | Slide a thumb anywhere; the pig copies it |
 | Fire (hold) | Space / Z | A | Automatic |
 | Activate power-up | X / Shift | B / X | Round button |
 | Start / pause | Enter / P / Esc | Start | Tap / pause button |

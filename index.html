@@ -31,16 +31,11 @@
       #pause { width: 44px; height: 44px; right: max(8px, env(safe-area-inset-right)); top: max(36px, env(safe-area-inset-top)); }
       #mute { width: 44px; height: 44px; right: max(8px, env(safe-area-inset-right)); top: calc(max(36px, env(safe-area-inset-top)) + 52px); font-size: 18px; }
       #mute.off { opacity: 0.55; text-decoration: line-through; }
-      #stick { left: 0; top: 0; pointer-events: none; }
-      #ring, #knob { border-radius: 50%; }
-      #ring { width: 84px; height: 84px; margin: -42px; border: 2px solid rgba(169, 184, 232, 0.4); }
-      #knob { width: 40px; height: 40px; margin: -20px; background: rgba(169, 184, 232, 0.4); }
     </style>
   </head>
   <body>
     <canvas id="game" aria-label="Shootergame, a side-scrolling shooter starring a flying pig"></canvas>
     <div id="touch" hidden>
-      <div id="stick" hidden><div id="ring"></div><div id="knob"></div></div>
       <div id="pause" role="button" aria-label="Pause">II</div>
       <div id="mute" role="button" aria-label="Sound on or off">♪</div>
       <div id="power" role="button" aria-label="Activate power-up">POWER</div>

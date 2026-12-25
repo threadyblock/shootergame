@@ -210,3 +210,37 @@ test('level 2 enemies are all butterflies', () => {
   expect([...looks].every((look) => (BUTTERFLIES as readonly string[]).includes(look))).toBe(true);
   expect(looks.size).toBe(BUTTERFLIES.length);
 });
+
+const drag = (x: number, y: number): InputState => ({ ...hold(), drag: { x, y } });
+
+test('the pig copies a thumb movement exactly', () => {
+  const world = new World([EMPTY], calm);
+  const { x, y } = world.player;
+  for (let i = 0; i < 10; i++) world.step(drag(2, -1));
+  world.step(hold());
+  expect(world.player.x).toBeCloseTo(x + 20);
+  expect(world.player.y).toBeCloseTo(y - 10);
+});
+
+test('a fast swipe is caught up with quickly, then the pig stops', () => {
+  const world = new World([EMPTY], calm);
+  const { x } = world.player;
+  world.step(drag(20, 0));
+  expect(world.player.x).toBeLessThan(x + 5);
+  for (let i = 0; i < 10; i++) world.step(hold());
+  expect(world.player.x).toBeCloseTo(x + 20);
+  world.step(drag(300, 0));
+  for (let i = 0; i < 10; i++) world.step(hold());
+  const stopped = world.player.x;
+  expect(stopped).toBeLessThan(x + 50);
+  world.step(hold());
+  expect(world.player.x).toBe(stopped);
+});
+
+test('dragging into the edge of the screen does not delay coming back', () => {
+  const world = new World([EMPTY], calm);
+  for (let i = 0; i < 60; i++) world.step(drag(-10, 0));
+  const { x } = world.player;
+  world.step(drag(3, 0));
+  expect(world.player.x).toBeCloseTo(x + 3);
+});
