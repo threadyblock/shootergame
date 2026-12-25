@@ -15,9 +15,9 @@ export function heroAt({ x, y }: { x: number; y: number }): Hero | undefined {
   return HERO_NAMES.find((_, i) => Math.abs(px - cardX(i)) <= CARD.width / 2);
 }
 
-/** `chosenFor` counts steps since the choice was made, while the hero celebrates. */
+/** `beat` goes from 1 to 0 on each beat of the music. `chosenFor` counts steps since the choice was made, while the hero celebrates. */
 export function drawSelectScreen(
-  ctx: CanvasRenderingContext2D, tick: number, selected: Hero, touch: boolean, chosenFor?: number,
+  ctx: CanvasRenderingContext2D, tick: number, selected: Hero, touch: boolean, beat: number, chosenFor?: number,
 ): void {
   useGraphics(1);
   drawBackground(ctx, tick, 'sunset');
@@ -49,7 +49,7 @@ export function drawSelectScreen(
       ctx.globalAlpha = 1;
     }
     // Only the highlighted one flaps.
-    drawHero(ctx, hero, x, y, on ? tick : 0, on ? 2.1 : 1.8);
+    drawHero(ctx, hero, x, y, on ? tick : 0, (on ? 2.1 : 1.8) + beat ** 3 * 0.18);
     drawText(ctx, HEROES[hero].name, x, CARD.top + CARD.height - 14, on ? '#ffe81f' : '#ffffff', 13, 'center');
     ctx.globalAlpha = 1;
   });

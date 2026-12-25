@@ -41,7 +41,7 @@ export class Audio {
   /** The tune being played, or the last one if the music is paused. */
   private tune: TuneName = 'march';
   /** Seconds into each tune to start from. */
-  private position: Record<TuneName, number> = { march: 0, spooky: 0 };
+  private position: Record<TuneName, number> = { techno: 0, march: 0, spooky: 0 };
   private playing?: { source: AudioBufferSourceNode; amp: GainNode; startedAt: number };
   private speech?: SpeechSynthesisUtterance;
 
@@ -52,7 +52,7 @@ export class Audio {
 
   private async recordTunes(): Promise<void> {
     try {
-      for (const name of ['march', 'spooky'] as const) this.recordings[name] = await record(TUNES[name]);
+      for (const name of ['techno', 'march', 'spooky'] as const) this.recordings[name] = await record(TUNES[name]);
     } catch (error) {
       console.warn('No music:', error); // The game is still fine without it.
     }
@@ -130,6 +130,14 @@ export class Audio {
     this.output.music.gain.setTargetAtTime(volume, this.output.ctx.currentTime, 0.03);
   }
 
+  /** How hard the techno beat is hitting right now, from 1 on the beat down to 0 just before the next. */
+  get beat(): number {
+    if (!this.playing || this.tune !== 'techno') return 0;
+    const beatSeconds = TUNES.techno.stepSeconds * 4;
+    const time = this.position.techno + this.output!.ctx.currentTime - this.playing.startedAt;
+    return 1 - (time / beatSeconds) % 1;
+  }
+
   private startTune(buffer: AudioBuffer): void {
     const { ctx, music } = this.output!;
     const amp = ctx.createGain();
@@ -167,9 +175,9 @@ export class Audio {
     if (!on) return;
     if (tune !== this.tune) {
       this.stopTune();
+      // The march picks up where it left off after a boss. Everything else starts from the top.
+      if (this.tune !== 'spooky' || tune !== 'march') this.position[tune] = 0;
       this.tune = tune;
-      // The march picks up where it left off, but a boss always gets the full entrance.
-      if (tune === 'spooky') this.position.spooky = 0;
     }
     const recording = this.recordings[tune];
     if (!this.playing && recording) this.startTune(recording);

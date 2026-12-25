@@ -53,6 +53,8 @@ function save(key: string, value: string): void {
 export class Game {
   screen: 'title' | 'select' | 'playing' | 'paused' | 'gameover' | 'won' = 'title';
   world = new World(STAGES);
+  /** Whether the title music has been set off. */
+  private pumped = false;
   private hero = loadHero();
   /** When the select screen appeared, and when a hero was picked on it. */
   private selectingAt = 0;
@@ -80,15 +82,21 @@ export class Game {
     const paused = this.screen === 'paused';
     const { boss } = this.world;
     const facingBoss = boss && boss.defeated === undefined && (paused || this.screen === 'playing');
-    this.audio.updateMusic(facingBoss ? 'spooky' : 'march', !paused);
+    const menu = this.screen === 'title' || this.screen === 'select';
+    this.audio.updateMusic(menu ? 'techno' : facingBoss ? 'spooky' : 'march', !paused);
 
     switch (this.screen) {
       case 'title':
         if (input.pressed('start') || input.pressed('fire')) {
+          // Browsers keep a page silent until it's touched, so the first press just drops the beat.
+          if (!this.pumped && !this.audio.muted) {
+            this.pumped = true;
+            break;
+          }
           this.screen = 'select';
           this.selectingAt = this.tick;
           this.chosenAt = undefined;
-        }
+        } else if (input.point) this.pumped = true; // A mouse click sets the music off too.
         break;
       case 'select':
         this.stepSelect();
@@ -170,12 +178,19 @@ export class Game {
       drawBackground(ctx, this.tick, 'sunset');
       const [names, event, year] = TITLE;
       const bob = Math.sin(this.tick * 0.05) * 4;
+      // The logo jumps on every beat.
+      const kick = this.audio.beat ** 3;
+      ctx.save();
+      ctx.translate(UI_WIDTH / 2, 56);
+      ctx.scale(1 + kick * 0.07, 1 + kick * 0.07);
+      ctx.translate(-UI_WIDTH / 2, -56);
       drawLogo(ctx, names, UI_WIDTH / 2, 9, 1.5, false);
       drawLogo(ctx, event, UI_WIDTH / 2, 38, 2.7, true);
       drawLogo(ctx, year, UI_WIDTH / 2, 78, 2.3, true);
+      ctx.restore();
       drawHero(ctx, this.hero, 76, 90 + bob, this.tick, 1.5);
       stamp(ctx, ART.burgers[BURGERS.length - 1], UI_WIDTH - 76, 90 - bob, 1.9, Math.sin(this.tick * 0.03) * 0.2);
-      if (this.tick % 60 < 40) line(touch ? 'TAP TO START' : 'PRESS ENTER', 122, '#ffffff', 10);
+      if (this.tick % 60 < 40) line(this.pumped || this.audio.muted ? (touch ? 'TAP TO START' : 'PRESS ENTER') : `${touch ? 'TAP' : 'PRESS ENTER'} TO DROP THE BEAT!`, 122, '#ffffff', 10);
       const help = touch
         ? ['DRAG ANYWHERE TO MOVE', 'BURGERS THROW THEMSELVES', 'TAP THE ROUND BUTTON TO POWER UP']
         : ['MOVE  ARROWS / WASD', 'THROW  SPACE / Z     POWER UP  X / SHIFT', 'PAUSE  P / ENTER    MUTE  M'];
@@ -184,7 +199,7 @@ export class Game {
       return;
     }
     if (this.screen === 'select') {
-      drawSelectScreen(ctx, this.tick, this.hero, touch, this.chosenAt === undefined ? undefined : this.tick - this.chosenAt);
+      drawSelectScreen(ctx, this.tick, this.hero, touch, this.audio.beat, this.chosenAt === undefined ? undefined : this.tick - this.chosenAt);
       return;
     }
     if (this.screen === 'won') {

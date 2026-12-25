@@ -1,8 +1,10 @@
+import { bowed, filter, hiss, oscillator, section, struck, type Hall } from './parts';
+import { performRave } from './rave';
 import type { Note, Tune, Voice } from './song';
 import { fart } from './synth';
 
 /**
- * A synthesised orchestra. It's too much work to play live on a phone, so each tune is
+ * A synthesised orchestra, with a rack of rave synths. It's too much work to play live on a phone, so each tune is
  * recorded once into a looping buffer, which then costs next to nothing to play.
  */
 
@@ -11,11 +13,11 @@ const SAMPLE_RATE = 32000;
 const TAIL = 3;
 /** Average level of the finished recordings. */
 const LOUDNESS = 0.11;
-/** Steps recorded at a time. Short stretches are far quicker than one long one with every note waiting in it. */
-const STRETCH = 16;
+/** Seconds recorded at a time. Short stretches are far quicker than one long one with every note waiting in it. */
+const STRETCH = 3.6;
 
-/** Where each voice sits: left to right, how much hall echo it gets, and how loud it is. */
-const SEATS: Record<Voice, { pan: number; echo: number; level: number }> = {
+/** Where each voice sits: left to right, how much hall echo it gets, how loud it is, and whether it ducks under the kick drum. */
+const SEATS: Record<Voice, { pan: number; echo: number; level: number; pumps?: boolean }> = {
   flute: { pan: -0.2, echo: 0.4, level: 0.14 },
   violins: { pan: -0.45, echo: 0.35, level: 0.115 },
   trumpet: { pan: 0.35, echo: 0.35, level: 0.24 },
@@ -33,71 +35,17 @@ const SEATS: Record<Voice, { pan: number; echo: number; level: number }> = {
   gong: { pan: 0, echo: 0.6, level: 0.2 },
   clock: { pan: 0.5, echo: 0.4, level: 0.2 },
   fart: { pan: 0, echo: 0.15, level: 0.3 },
+  kick: { pan: 0, echo: 0, level: 0.8 },
+  clap: { pan: 0, echo: 0.2, level: 1 },
+  hat: { pan: 0.2, echo: 0.02, level: 0.3 },
+  openHat: { pan: 0.2, echo: 0.05, level: 0.4 },
+  acid: { pan: -0.12, echo: 0.08, level: 0.1, pumps: true },
+  sub: { pan: 0, echo: 0, level: 0.12, pumps: true },
+  stab: { pan: 0.15, echo: 0.25, level: 0.1, pumps: true },
+  hoover: { pan: 0, echo: 0.25, level: 0.13, pumps: true },
+  piano: { pan: -0.1, echo: 0.3, level: 0.1, pumps: true },
+  riser: { pan: 0, echo: 0.2, level: 1.3 },
 };
-
-interface Hall { ctx: OfflineAudioContext; noise: AudioBuffer }
-
-/** A volume that swells to 1, holds, then fades out just after the note ends. */
-function bowed({ ctx }: Hall, out: AudioNode, at: number, length: number, attack: number, release: number): GainNode {
-  const amp = ctx.createGain();
-  const rise = Math.min(attack, length * 0.5);
-  amp.gain.setValueAtTime(0, at);
-  amp.gain.linearRampToValueAtTime(1, at + rise);
-  amp.gain.linearRampToValueAtTime(0.8, at + length);
-  amp.gain.linearRampToValueAtTime(0, at + length + release);
-  amp.connect(out);
-  return amp;
-}
-
-/** A volume that starts at once and dies away, like something struck or plucked. */
-function struck({ ctx }: Hall, out: AudioNode, at: number, ring: number, level = 1): GainNode {
-  const amp = ctx.createGain();
-  amp.gain.setValueAtTime(0.0001, at);
-  amp.gain.exponentialRampToValueAtTime(level, at + 0.005);
-  amp.gain.exponentialRampToValueAtTime(0.0001, at + ring);
-  amp.connect(out);
-  return amp;
-}
-
-function filter({ ctx }: Hall, out: AudioNode, type: BiquadFilterType, frequency: number, q = 0.7): BiquadFilterNode {
-  const node = ctx.createBiquadFilter();
-  node.type = type;
-  node.frequency.value = frequency;
-  node.Q.value = q;
-  node.connect(out);
-  return node;
-}
-
-function oscillator({ ctx }: Hall, out: AudioNode, type: OscillatorType, frequency: number, at: number, end: number, cents = 0): OscillatorNode {
-  const osc = ctx.createOscillator();
-  osc.type = type;
-  osc.frequency.value = frequency;
-  osc.detune.value = cents;
-  // Vibrato is slow, so it needn't be worked out for every single sample.
-  osc.detune.automationRate = 'k-rate';
-  osc.connect(out);
-  osc.start(at);
-  osc.stop(end);
-  return osc;
-}
-
-/** Several players on the same note: slightly out of tune with each other, with vibrato. */
-function section(hall: Hall, out: AudioNode, pitch: number, at: number, end: number, players: number[], vibrato = 9): void {
-  const depth = hall.ctx.createGain();
-  depth.gain.setValueAtTime(0, at);
-  depth.gain.linearRampToValueAtTime(vibrato, at + 0.3);
-  oscillator(hall, depth, 'sine', 5.3, at, end);
-  for (const cents of players) depth.connect(oscillator(hall, out, 'sawtooth', pitch, at, end, cents).detune);
-}
-
-function hiss({ ctx, noise }: Hall, out: AudioNode, at: number, length: number): void {
-  const source = ctx.createBufferSource();
-  source.buffer = noise;
-  source.loop = true;
-  source.connect(out);
-  source.start(at, Math.random());
-  source.stop(at + length);
-}
 
 function perform(hall: Hall, out: AudioNode, at: number, { voice, frequency: f, steps }: Note, stepSeconds: number): void {
   const { ctx } = hall;
@@ -203,6 +151,8 @@ function perform(hall: Hall, out: AudioNode, at: number, { voice, frequency: f, 
     case 'fart':
       fart(ctx, out, at, 0.34, 1);
       break;
+    default:
+      performRave(hall, out, at, { voice, frequency: f, steps }, length);
   }
 }
 
@@ -225,18 +175,28 @@ function recordStretch(steps: Note[][], stepSeconds: number): Promise<AudioBuffe
   reverb.buffer = hallEcho ??= noiseBuffer(ctx, 2, 2, (t) => (1 - t) ** 3.5);
   reverb.connect(filter(hall, ctx.destination, 'lowpass', 4500));
 
+  // The kick drum pushes everything else down for a moment, which gives techno its pumping feel.
+  const pump = ctx.createGain();
+  pump.connect(ctx.destination);
+  steps.forEach((notes, step) => {
+    if (!notes.some((note) => note.voice === 'kick')) return;
+    const at = step * stepSeconds;
+    pump.gain.setValueAtTime(0.3, at);
+    pump.gain.linearRampToValueAtTime(1, at + 0.24);
+  });
+
   const seats = new Map<Voice, AudioNode>();
   const seat = (voice: Voice): AudioNode => {
     let input = seats.get(voice);
     if (!input) {
-      const { pan, echo, level } = SEATS[voice];
+      const { pan, echo, level, pumps } = SEATS[voice];
       const gain = ctx.createGain();
       gain.gain.value = level;
       const panner = ctx.createStereoPanner();
       panner.pan.value = pan;
       const send = ctx.createGain();
       send.gain.value = echo;
-      gain.connect(panner).connect(ctx.destination);
+      gain.connect(panner).connect(pumps ? pump : ctx.destination);
       panner.connect(send).connect(reverb);
       seats.set(voice, (input = gain));
     }
@@ -263,9 +223,10 @@ let hallEcho: AudioBuffer | undefined;
 /** One loop of a tune, as loud as the instruments happen to add up to. */
 export async function mix({ steps, stepSeconds }: Tune): Promise<AudioBuffer> {
   const length = Math.round(steps.length * stepSeconds * SAMPLE_RATE);
+  const stretch = Math.round(STRETCH / stepSeconds / 4) * 4; // Whole beats.
   let master: AudioBuffer | undefined;
-  for (let first = 0; first < steps.length; first += STRETCH) {
-    const take = await recordStretch(steps.slice(first, first + STRETCH), stepSeconds);
+  for (let first = 0; first < steps.length; first += stretch) {
+    const take = await recordStretch(steps.slice(first, first + stretch), stepSeconds);
     master ??= new AudioBuffer({ numberOfChannels: 2, length, sampleRate: SAMPLE_RATE });
     const start = Math.round(first * stepSeconds * SAMPLE_RATE);
     for (const channel of [0, 1]) {

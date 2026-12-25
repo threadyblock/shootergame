@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { frequency, STEPS_PER_BAR, TUNES } from '../src/engine/song';
+import { frequency, STEPS_PER_BAR, TECHNO_STEPS_PER_BAR, TUNES } from '../src/engine/song';
 
 test('notes convert to the right pitch', () => {
   expect(frequency('A4')).toBe(440);
@@ -31,4 +31,13 @@ test('the march builds up to the whole orchestra', () => {
   expect(players[3].length).toBeGreaterThan(players[0].length * 1.5);
   expect(players[3].some((n) => n.voice === 'trumpet')).toBe(true);
   expect(players[0].some((n) => n.voice === 'trumpet')).toBe(false);
+});
+
+test('the techno track is 16 whole bars with a kick on every beat outside the breakdown', () => {
+  const { steps, stepSeconds } = TUNES.techno;
+  expect(steps).toHaveLength(16 * TECHNO_STEPS_PER_BAR);
+  expect(steps.length * stepSeconds).toBeCloseTo(27.8, 1);
+  const beats = steps.filter((_, step) => step % 4 === 0).map((notes) => notes.some((n) => n.voice === 'kick'));
+  expect(beats.slice(0, 16).every(Boolean)).toBe(true);
+  expect(beats.slice(32, 48).some(Boolean)).toBe(false);
 });
