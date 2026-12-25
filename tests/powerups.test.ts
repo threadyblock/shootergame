@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-  activatePowerUp, BURGERS, collectToken, MAX_SPEED, METER, newLoadout, SHIELD_HITS,
+  activatePowerUp, BURGERS, collectToken, MAX_TURBO, METER, newLoadout, SHIELD_HITS,
 } from '../src/game/powerups';
 
 test('tokens advance the meter and wrap around', () => {
@@ -36,7 +36,7 @@ test('activating spends the highlighted slot but keeps the burger', () => {
 });
 
 test('a maxed-out slot keeps the highlight', () => {
-  const l = { ...newLoadout(), cursor: 0, speed: MAX_SPEED };
+  const l = { ...newLoadout(), cursor: 0, turbo: MAX_TURBO };
   expect(activatePowerUp(l)).toBe(false);
   expect(l.cursor).toBe(0);
 });

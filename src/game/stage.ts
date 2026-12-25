@@ -135,8 +135,59 @@ const STAGE_2: Stage = {
   ],
 };
 
+const STAGE_3: Stage = {
+  theme: 'twilight',
+  cast: 'takeout',
+  boss: 'kelly',
+  length: 4200,
+  checkpoints: [0, 1250, 2500, 3650],
+  terrain: [
+    [0, 0, 0], [600, 0, 0], [720, 20, 20], [900, 20, 20], [1020, 44, 10], [1160, 10, 44], [1280, 0, 0],
+    [1580, 0, 0], [1700, 50, 0], [1840, 16, 0], [1980, 50, 0], [2120, 16, 30], [2260, 16, 44], [2440, 16, 16],
+    [2700, 16, 16], [2820, 40, 40], [2940, 20, 20], [3060, 44, 44], [3200, 44, 44], [3320, 20, 44],
+    [3460, 44, 20], [3600, 20, 0], [3700, 0, 0],
+  ],
+  spawns: [
+    { at: 60, kind: 'fan', y: 80, count: 6 },
+    { at: 180, kind: 'fan', y: 165, count: 6 },
+    { at: 300, kind: 'carrier', y: 120 },
+    { at: 420, kind: 'rusher', y: 80, count: 4 },
+    { at: 540, kind: 'fan', y: 120, count: 7 },
+    { at: 720, kind: 'turret' },
+    { at: 800, kind: 'turret', onCeiling: true },
+    { at: 880, kind: 'carrier', y: 110 },
+    { at: 1020, kind: 'turret' },
+    { at: 1120, kind: 'fan', y: 120, count: 5 },
+    { at: 1280, kind: 'fan', y: 60, count: 6 },
+    { at: 1340, kind: 'fan', y: 180, count: 6 },
+    { at: 1440, kind: 'carrier', y: 90 },
+    { at: 1480, kind: 'carrier', y: 150 },
+    { at: 1580, kind: 'rusher', y: 120, count: 5 },
+    { at: 1700, kind: 'turret' },
+    { at: 1800, kind: 'fan', y: 80, count: 6 },
+    { at: 1980, kind: 'turret' },
+    { at: 2080, kind: 'carrier', y: 110 },
+    { at: 2260, kind: 'turret', onCeiling: true },
+    { at: 2320, kind: 'rusher', y: 140, count: 4 },
+    { at: 2520, kind: 'carrier', y: 120 },
+    { at: 2580, kind: 'fan', y: 90, count: 6 },
+    { at: 2660, kind: 'fan', y: 150, count: 6 },
+    { at: 2820, kind: 'turret' },
+    { at: 2880, kind: 'turret', onCeiling: true },
+    { at: 2980, kind: 'carrier', y: 120 },
+    { at: 3100, kind: 'turret' },
+    { at: 3160, kind: 'turret', onCeiling: true },
+    { at: 3240, kind: 'fan', y: 120, count: 5 },
+    { at: 3320, kind: 'turret', onCeiling: true },
+    { at: 3400, kind: 'rusher', y: 130, count: 4 },
+    { at: 3520, kind: 'fan', y: 100, count: 6 },
+    { at: 3680, kind: 'carrier', y: 80 },
+    { at: 3720, kind: 'carrier', y: 160 },
+  ],
+};
+
 /** Played in order, then again from the start but harder. */
-export const STAGES = [STAGE_1, STAGE_2];
+export const STAGES = [STAGE_1, STAGE_2, STAGE_3];
 
 /** Floor and ceiling thickness at a distance along the stage. */
 export function terrainAt(stage: Stage, distance: number): { floor: number; ceiling: number } {

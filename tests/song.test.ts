@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { frequency, SONG, STEP_SECONDS, STEPS_PER_BAR } from '../src/engine/song';
+import { frequency, STEPS_PER_BAR, TUNES } from '../src/engine/song';
 
 test('notes convert to the right pitch', () => {
   expect(frequency('A4')).toBe(440);
@@ -8,17 +8,19 @@ test('notes convert to the right pitch', () => {
   expect(() => frequency('H2')).toThrow();
 });
 
-test('the tune is a whole number of bars and loops in about half a minute', () => {
-  expect(SONG).toHaveLength(16 * STEPS_PER_BAR);
-  expect(SONG.length * STEP_SECONDS).toBeCloseTo(29.1, 1);
+test.each([['march', 16, 29.1], ['spooky', 8, 18.5]] as const)('the %s tune is %i whole bars', (name, bars, seconds) => {
+  const { steps, stepSeconds } = TUNES[name];
+  expect(steps).toHaveLength(bars * STEPS_PER_BAR);
+  expect(steps.length * stepSeconds).toBeCloseTo(seconds, 1);
 });
 
-test('the melody plays one note at a time', () => {
+test.each([['march', 'lead'], ['spooky', 'ghost']] as const)('the %s melody plays one note at a time', (name, voice) => {
   let freeAt = 0;
-  SONG.forEach((notes, step) => {
-    for (const n of notes.filter((note) => note.voice === 'lead')) {
+  TUNES[name].steps.forEach((notes, step) => {
+    for (const n of notes.filter((note) => note.voice === voice)) {
       expect(step).toBeGreaterThanOrEqual(freeAt);
       freeAt = step + n.steps;
     }
   });
+  expect(freeAt).toBeGreaterThan(0);
 });

@@ -213,7 +213,7 @@ function face(c: Ctx, x: number, y: number, s = 1): void {
 
 const LEAF = '#3fae49';
 
-const PRODUCE: Record<Exclude<Look, Butterfly>, [number, number, Drawing]> = {
+const FOOD: Record<Exclude<Look, Butterfly>, [number, number, Drawing]> = {
   strawberry: [22, 24, (c) => {
     shape(c, '#ff3355', () => {
       c.moveTo(0, 10);
@@ -303,6 +303,89 @@ const PRODUCE: Record<Exclude<Look, Butterfly>, [number, number, Drawing]> = {
     }
     face(c, 0, -2);
   }],
+  dumpling: [24, 20, (c) => {
+    shape(c, '#fff0d0', () => {
+      c.moveTo(-10, 5);
+      c.bezierCurveTo(-11, -9, 11, -9, 10, 5);
+      c.quadraticCurveTo(0, 9.5, -10, 5);
+    });
+    // Pinched pleats along the top.
+    for (let i = -2; i <= 2; i++) oval(c, '#ffe2b0', i * 3.4, -5.4 + Math.abs(i) * 1.3, 2, 2.4, true, i * 0.35);
+    oval(c, '#e8b878', 0, 6, 6, 1, false);
+    face(c, 0, 1.6);
+  }],
+  eggroll: [28, 16, (c) => {
+    shape(c, '#d98a35', () => c.roundRect(-11.5, -5.5, 23, 11, 5));
+    oval(c, '#f4cf8a', 9.4, 0, 2.6, 4.6);
+    oval(c, '#7cc55a', 9.6, -1.6, 1.3, 1.3, false);
+    oval(c, '#ff8a3d', 9.4, 1.6, 1.3, 1.3, false);
+    for (const [x, y] of [[-8, -3], [3, -3.6], [5, 3], [-6, 3.4]]) oval(c, '#b5651d', x, y, 1.3, 0.8, false);
+    line(c, '#a85a1a', 0.9, () => { c.moveTo(2, -5); c.quadraticCurveTo(6, 0, 3, 5); });
+    face(c, -3, 0);
+  }],
+  cookie: [26, 22, (c) => {
+    // The paper fortune sticks out of the fold.
+    polygon(c, '#ffffff', [[5, 1], [12, 4], [11, 7.4], [4, 5]]);
+    line(c, '#ff5a5a', 0.7, () => { c.moveTo(7, 3.6); c.lineTo(10.6, 5.2); });
+    shape(c, '#f0b35a', () => {
+      c.moveTo(-10.5, 4);
+      c.bezierCurveTo(-11, -11, 11, -11, 10.5, 4);
+      c.bezierCurveTo(8, 9.5, 2.6, 8, 0, 3.4);
+      c.bezierCurveTo(-2.6, 8, -8, 9.5, -10.5, 4);
+    });
+    line(c, '#ffd994', 1.4, () => { c.moveTo(-7, -3); c.quadraticCurveTo(-4, -6.4, 0, -6.6); });
+    face(c, 0, -1);
+  }],
+  shrimp: [28, 22, (c) => {
+    polygon(c, '#ff6b4a', [[7, 3], [13, 1], [11, 5], [13, 9], [7, 6.6]]);
+    shape(c, '#ff9d7a', () => {
+      c.moveTo(-10, 1);
+      c.bezierCurveTo(-10, -9, 8, -10, 9.4, 3.4);
+      c.quadraticCurveTo(9, 7, 6.4, 7);
+      c.quadraticCurveTo(4, 2, -1, 4.4);
+      c.quadraticCurveTo(-8, 7, -10, 1);
+    });
+    line(c, '#ffd0ba', 1.2, () => { c.moveTo(2, -6); c.quadraticCurveTo(1, -2, 2.6, 2); c.moveTo(6, -4); c.quadraticCurveTo(4.6, -1, 6, 3); });
+    line(c, INK, 0.8, () => { c.moveTo(-8, -4); c.quadraticCurveTo(-11, -9, -13, -7); c.moveTo(-6, -5.4); c.quadraticCurveTo(-8, -10, -10, -10); });
+    face(c, -4.4, -0.6, 0.95);
+  }],
+  takeout: [24, 28, (c) => {
+    line(c, '#8a8fa8', 1, () => { c.moveTo(-7, -5); c.bezierCurveTo(-7, -14, 7, -14, 7, -5); });
+    for (const x of [-4, 0, 4]) line(c, '#ffd76a', 1.8, () => { c.moveTo(x, -4); c.quadraticCurveTo(x + 3, -9, x - 1.4, -8.6); });
+    polygon(c, '#ffffff', [[-9.5, -5], [9.5, -5], [7, 11], [-7, 11]]);
+    polygon(c, '#e9e3f5', [[-9.5, -5], [-5, -7.4], [0, -5]]);
+    polygon(c, '#e9e3f5', [[9.5, -5], [5, -7.4], [0, -5]]);
+    polygon(c, '#ff4d5e', [[-4.6, 7], [0, 4.6], [4.6, 7]], false);
+    polygon(c, '#ff4d5e', [[-3, 7], [3, 7], [3, 9.4], [-3, 9.4]], false);
+    face(c, 0, 0);
+  }],
+  noodles: [28, 30, (c) => {
+    for (const x of [4, 8]) line(c, INK, 2.2, () => { c.moveTo(x - 2, -4); c.lineTo(x + 3, -13); });
+    for (const x of [4, 8]) line(c, '#e0a458', 1.2, () => { c.moveTo(x - 2, -4); c.lineTo(x + 3, -13); });
+    for (const x of [-6, -2, 2, 6]) oval(c, '#ffd76a', x, -3.6, 3.2, 2.8);
+    oval(c, '#7cc55a', -4, -5.4, 1.6, 1, false);
+    oval(c, '#ff8f6b', 1, -5.6, 1.6, 1, false);
+    shape(c, '#e8364f', () => {
+      c.moveTo(-11, -2.6);
+      c.lineTo(11, -2.6);
+      c.bezierCurveTo(10, 5, 6, 8, 4, 8);
+      c.lineTo(-4, 8);
+      c.bezierCurveTo(-6, 8, -10, 5, -11, -2.6);
+    });
+    line(c, '#ffd76a', 1, () => { c.moveTo(-9.6, -0.8); c.lineTo(9.6, -0.8); });
+    face(c, 0, 2.8);
+  }],
+  bao: [26, 28, (c) => {
+    line(c, '#e8364f', 1.6, () => { c.moveTo(0, -12); c.lineTo(0, -5); });
+    shape(c, '#fff6ea', () => {
+      c.moveTo(0, -8);
+      c.bezierCurveTo(4, -5, 11, -5, 10.4, 3);
+      c.bezierCurveTo(10, 9.4, -10, 9.4, -10.4, 3);
+      c.bezierCurveTo(-11, -5, -4, -5, 0, -8);
+    });
+    for (const x of [-5, -1.8, 1.8, 5]) line(c, '#e3c9b0', 1, () => { c.moveTo(0, -6.4); c.quadraticCurveTo(x * 0.6, -4.6, x, -2.6); });
+    face(c, 0, 2);
+  }],
 };
 
 // --- butterflies ---
@@ -389,6 +472,14 @@ const mold: Drawing = (c) => {
   }
 };
 
+/** A small cloud of something that smells dreadful. */
+const stink: Drawing = (c) => {
+  const lumps: [number, number, number][] = [[-4, 1, 3.4], [4, 1, 3.4], [-1.6, -2.2, 3.6], [2.4, -2, 3], [0, 2, 3.6]];
+  for (const [x, y, r] of lumps) oval(c, '#b9dc4c', x, y, r);
+  for (const [x, y, r] of lumps) oval(c, '#d6ee7c', x, y, r - 0.7, r - 0.7, false);
+  face(c, 0, 0.4, 0.8);
+};
+
 const cheese: Drawing = (c) => {
   polygon(c, '#ffd02e', [[-6.5, 1], [5, -5], [6.5, 1], [6.5, 5], [-6.5, 5]]);
   line(c, INK, 0.7, () => { c.moveTo(-6.5, 1); c.lineTo(6.5, 1); });
@@ -416,10 +507,12 @@ export const ART = {
     seed: sprite(8, 8, seed),
     poop: sprite(18, 18, miniPoop),
     mold: sprite(16, 14, mold),
+    stink: sprite(18, 16, stink),
     cheese: sprite(16, 14, cheese),
+    cookie: sprite(...FOOD.cookie),
   },
-  produce: Object.fromEntries(
-    Object.entries(PRODUCE).map(([name, [w, h, draw]]) => [name, sprite(w, h, draw)]),
+  food: Object.fromEntries(
+    Object.entries(FOOD).map(([name, [w, h, draw]]) => [name, sprite(w, h, draw)]),
   ) as Record<Exclude<Look, Butterfly>, Sprite>,
   wings: Object.fromEntries(
     BUTTERFLIES.map((name) => [name, sprite(30, 26, wings(name))]),
@@ -476,7 +569,8 @@ export function drawBoss(c: Ctx, name: BossName, pose: BossPose): void {
   c.lineJoin = c.lineCap = 'round';
   c.strokeStyle = INK;
   if (name === 'sarah') auntieSarah(c, pose);
-  else uncleRichard(c, pose);
+  else if (name === 'richard') uncleRichard(c, pose);
+  else auntieKelly(c, pose);
   bossMouth(c, pose);
   c.restore();
 }
@@ -572,6 +666,71 @@ function uncleRichard(c: Ctx, { hurt, age }: BossPose): void {
       c.quadraticCurveTo(side * 4, -6.5, 0, -9);
       c.closePath();
     });
+  }
+}
+
+/** A big round bottom in spotty bloomers, in a bad mood, with a blonde ponytail. */
+function auntieKelly(c: Ctx, { hurt, age }: BossPose): void {
+  const [skin, shade] = ['#ffc4ad', '#ee9a86'];
+  const sway = Math.sin(age * 0.05) * 4;
+  // Ponytail swinging behind her.
+  const tail = () => {
+    c.moveTo(17, -37);
+    c.bezierCurveTo(34, -52, 52 + sway, -36, 45 + sway, -14);
+    c.bezierCurveTo(43 + sway, -4, 46 + sway, 2, 39 + sway * 1.5, 7);
+    c.bezierCurveTo(37 + sway, -4, 31, -10, 32, -20);
+    c.bezierCurveTo(32, -28, 26, -30, 17, -29);
+    c.closePath();
+  };
+  shape(c, '#ffd84d', tail);
+  line(c, '#d9a520', 1.2, () => {
+    c.moveTo(24, -36); c.bezierCurveTo(38, -40, 42 + sway, -26, 39 + sway, -8);
+    c.moveTo(24, -33); c.bezierCurveTo(34, -34, 37, -26, 36 + sway, -14);
+  });
+  // Legs and trainers.
+  for (const x of [-15, 15]) {
+    shape(c, skin, () => c.rect(x - 5, 26, 10, 13));
+    shape(c, '#a85cff', () => c.roundRect(x - 11, 36, 17, 8, [5, 3, 2, 2]));
+    line(c, '#ffffff', 1.4, () => { c.moveTo(x - 10, 42); c.lineTo(x + 5, 42); });
+  }
+  // Two round cheeks under a narrower back, outlined first so they join up.
+  const parts: [number, number, number, number][] = [[0, -14, 25, 22], [-15, 9, 21, 24], [15, 9, 21, 24]];
+  for (const part of parts) oval(c, skin, ...part);
+  for (const [x, y, rx, ry] of parts) oval(c, skin, x, y, rx - 0.7, ry - 0.7, false);
+  // Spotty bloomers with a frilly waistband.
+  c.save();
+  c.beginPath();
+  for (const side of [-15, 15]) {
+    c.moveTo(side + 20.3, 9);
+    c.ellipse(side, 9, 20.3, 23.3, 0, 0, Math.PI * 2);
+  }
+  c.clip();
+  c.fillStyle = '#8f4fe0';
+  c.fillRect(-40, 14, 80, 30);
+  for (const [x, y] of [[-29, 20], [-20, 26], [-12, 20], [-28, 30], [-10, 30], [10, 20], [20, 26], [29, 20], [12, 30], [28, 30]]) {
+    oval(c, '#ffe07a', x, y, 2, 2, false);
+  }
+  c.restore();
+  line(c, '#5f2ba8', 2, () => { c.moveTo(0, 25.5); c.quadraticCurveTo(-1.4, 21, 0, 17); });
+  for (let x = -32; x <= 32; x += 6.4) oval(c, '#ffffff', x, 15, 3.6, 2.2);
+  for (const side of [-1, 1]) oval(c, '#ff9fa0', side * 27, 3, 5, 3.4, false);
+  // Hair swept back into a scrunchie.
+  shape(c, '#ffd84d', () => {
+    c.moveTo(-25, -19);
+    c.bezierCurveTo(-27, -44, 24, -46, 25, -19);
+    c.bezierCurveTo(20, -28, 8, -30, 2, -29);
+    c.bezierCurveTo(-10, -29, -20, -27, -25, -19);
+  });
+  line(c, '#d9a520', 1.2, () => {
+    c.moveTo(-19, -28); c.quadraticCurveTo(-4, -37, 15, -33);
+    c.moveTo(-10, -31); c.quadraticCurveTo(2, -35, 15, -32);
+  });
+  oval(c, '#ff5fc4', 18, -33, 3.6, 5.6, true, 0.5);
+  bossEyes(c, -18, hurt);
+  // Fed-up eyelids and frowning brows.
+  for (const side of [-1, 1]) {
+    shape(c, shade, () => c.ellipse(side * 8, -18, 6.6, 7.6 - hurt * 2.5, 0, Math.PI * 1.08, Math.PI * 1.92));
+    line(c, '#c98a1c', 3, () => { c.moveTo(side * 3, -25); c.lineTo(side * 15, -29); });
   }
 }
 

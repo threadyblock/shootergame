@@ -49,7 +49,9 @@ export class Game {
     input.poll();
     this.tick++;
     if (input.pressed('mute')) this.audio.toggleMute();
-    this.audio.updateMusic(this.screen !== 'paused');
+    const paused = this.screen === 'paused';
+    const facingBoss = this.world.boss && (paused || this.screen === 'playing');
+    this.audio.updateMusic(facingBoss ? 'spooky' : 'march', !paused);
 
     switch (this.screen) {
       case 'title':

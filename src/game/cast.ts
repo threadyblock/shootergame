@@ -13,6 +13,13 @@ export const JUICE = {
   pineapple: '#ffd93b',
   broccoli: '#4fc24a',
   grapes: '#a259e6',
+  dumpling: '#fff0d0',
+  eggroll: '#d98a35',
+  cookie: '#f0b35a',
+  shrimp: '#ff8f6b',
+  takeout: '#ffffff',
+  noodles: '#ffd76a',
+  bao: '#fff6ea',
   monarch: '#ff8a1f',
   rose: '#ff6fb5',
   lemon: '#fff05a',
@@ -24,7 +31,7 @@ export const JUICE = {
 export type Look = keyof typeof JUICE;
 
 /** Which enemies a level uses. */
-export type Cast = 'produce' | 'butterflies';
+export type Cast = 'produce' | 'butterflies' | 'takeout';
 
 const LOOKS: Record<Cast, Record<EnemyKind, Look[]> & { ceiling: Look }> = {
   produce: {
@@ -40,6 +47,13 @@ const LOOKS: Record<Cast, Record<EnemyKind, Look[]> & { ceiling: Look }> = {
     carrier: ['golden'],
     turret: ['perched'],
     ceiling: 'hanging',
+  },
+  takeout: {
+    fan: ['dumpling', 'eggroll', 'cookie'],
+    rusher: ['shrimp', 'eggroll'],
+    carrier: ['takeout'],
+    turret: ['noodles'],
+    ceiling: 'bao',
   },
 };
 

@@ -4,7 +4,7 @@ import type { Action, InputState } from '../src/engine/input';
 import { BUTTERFLIES } from '../src/game/cast';
 import { BURGERS } from '../src/game/powerups';
 import { lastCheckpoint, STAGES, terrainAt, type Stage } from '../src/game/stage';
-import { isBossTalking, World } from '../src/game/world';
+import { bossHealth, isBossTalking, World } from '../src/game/world';
 
 const hold = (...actions: Action[]): InputState => ({
   held: (a) => actions.includes(a),
@@ -62,11 +62,11 @@ test('wiping out a formation drops one token', () => {
 test('being hit costs a life and one topping, then returns to the checkpoint', () => {
   const world = new World([{ ...EMPTY, checkpoints: [0, 50] }], calm);
   run(world, 200);
-  Object.assign(world.loadout, { burger: 3, speed: 3, piglets: 1, shield: 0 });
+  Object.assign(world.loadout, { burger: 3, turbo: 3, piglets: 1, shield: 0 });
   world.bullets.push({ ...world.player, vx: 0, vy: 0, look: 'seed', dead: false });
   run(world, 1);
   expect(world.lives).toBe(START_LIVES - 1);
-  expect(world.loadout).toMatchObject({ burger: 2, speed: 3, piglets: 0 });
+  expect(world.loadout).toMatchObject({ burger: 2, turbo: 3, piglets: 0 });
   run(world, RESPAWN_STEPS);
   expect(world.respawning).toBe(0);
   expect(world.distance).toBeLessThan(55);
@@ -131,7 +131,7 @@ test('the boss introduces herself once before fighting', () => {
       taunts++;
       spokeAt = i;
     }
-    if (world.boss && isBossTalking(world.boss)) expect(world.boss.plates).toEqual([5, 5, 5]);
+    if (world.boss && isBossTalking(world.boss)) expect(world.boss.plates).toEqual([8, 8, 8]);
     if (world.bullets.length) expect(i - spokeAt).toBeGreaterThan(200);
   }
   expect(taunts).toBe(1);
@@ -185,7 +185,7 @@ test('beating each final boss leads to the next level, then round again harder',
   const world = new World(short, calm);
   const met: string[] = [];
   const levels = [world.level];
-  for (let i = 0; i < 20000 && world.loop === 0; i++) {
+  for (let i = 0; i < 30000 && world.loop === 0; i++) {
     world.invulnerable = 10;
     if (world.boss) {
       world.player.y = world.boss.y;
@@ -194,8 +194,8 @@ test('beating each final boss leads to the next level, then round again harder',
     world.step(hold('fire'));
     if (world.level !== levels.at(-1)) levels.push(world.level);
   }
-  expect(met).toEqual(['sarah', 'richard']);
-  expect(levels).toEqual([1, 2, 3]);
+  expect(met).toEqual(['sarah', 'richard', 'kelly']);
+  expect(levels).toEqual([1, 2, 3, 4]);
   expect(world.stage.theme).toBe('sunset');
 });
 
@@ -209,6 +209,44 @@ test('level 2 enemies are all butterflies', () => {
   }
   expect([...looks].every((look) => (BUTTERFLIES as readonly string[]).includes(look))).toBe(true);
   expect(looks.size).toBe(BUTTERFLIES.length);
+});
+
+test('level 3 enemies are all Chinese food', () => {
+  const world = new World([STAGES[2]], calm);
+  const looks = new Set<string>();
+  for (let i = 0; i < 5000; i++) {
+    world.invulnerable = 10;
+    world.step(hold());
+    for (const e of world.enemies) looks.add(e.look);
+  }
+  expect([...looks].sort()).toEqual(['bao', 'cookie', 'dumpling', 'eggroll', 'noodles', 'shrimp', 'takeout']);
+});
+
+test('the boss health meter runs from full down to empty', () => {
+  const world = new World([{ ...EMPTY, length: 1 }], calm);
+  const readings: number[] = [];
+  for (let i = 0; i < 10000 && world.loop === 0; i++) {
+    world.invulnerable = 10;
+    if (world.boss) {
+      world.player.y = world.boss.y;
+      readings.push(bossHealth(world.boss));
+    }
+    world.step(hold('fire'));
+  }
+  expect(readings[0]).toBe(1);
+  expect(readings.every((h, i) => h > 0 && (i === 0 || h <= readings[i - 1]))).toBe(true);
+  expect(readings.at(-1)).toBeLessThan(0.1);
+});
+
+test('turbo throws burgers more often and faster', () => {
+  const thrown = (turbo: number) => {
+    const world = new World([EMPTY], calm);
+    world.loadout.turbo = turbo;
+    run(world, 40, hold('fire'));
+    return { count: world.shots.length, speed: world.shots[0].vx };
+  };
+  expect(thrown(4).count).toBeGreaterThan(thrown(0).count);
+  expect(thrown(4).speed).toBeGreaterThan(thrown(0).speed);
 });
 
 const drag = (x: number, y: number): InputState => ({ ...hold(), drag: { x, y } });

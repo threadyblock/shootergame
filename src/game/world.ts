@@ -3,7 +3,7 @@ import {
 } from '../config';
 import type { InputState } from '../engine/input';
 import { BOSSES } from './bosses';
-import { activatePowerUp, BURGERS, collectToken, loseUpgrades, newLoadout } from './powerups';
+import { activatePowerUp, BURGERS, collectToken, loseUpgrades, newLoadout, turboBoost } from './powerups';
 import { JUICE, lookFor } from './cast';
 import { lastCheckpoint, terrainAt, type Spawn, type Stage } from './stage';
 import {
@@ -12,11 +12,12 @@ import {
 } from './types';
 
 const ANNOUNCE_STEPS = 150;
-/** A thumb can move the pig this many times faster than the keys, so that it keeps up. */
-const TOUCH_BOOST = 2.5;
+const PIG_SPEED = 1.5 * ROOM;
+/** A thumb can move the pig faster than the keys, so that it keeps up. */
+const TOUCH_SPEED = 3.25 * ROOM;
 /** Furthest the pig may lag behind the thumb, in px. */
 const MAX_OWED = 24;
-const TRAIL_STEP = 1.3 * ROOM;
+const TRAIL_STEP = PIG_SPEED;
 const PIGLET_SPACING = 14;
 const SPAWN_X = WIDTH + 16;
 const EXTRA_LIFE_EVERY = 20000;
@@ -30,8 +31,8 @@ const ENEMY_STATS: Record<EnemyKind, { hp: number; hw: number; hh: number; score
 
 /** Mid-level visits are much lighter fights than the one that ends the level. */
 const BOSS_FIGHT = {
-  visit: { hp: 6, plateHp: 2, score: 2000, throwEvery: 150, poops: [-26, 26] },
-  final: { hp: 36, plateHp: 5, score: 10000, throwEvery: 105, poops: [-26, -13, 13, 26] },
+  visit: { hp: 12, plateHp: 4, score: 2000, throwEvery: 150, poops: [-26, 26] },
+  final: { hp: 60, plateHp: 8, score: 10000, throwEvery: 105, poops: [-26, -13, 13, 26] },
 };
 /** Score that brings the boss's first visit, then the points needed after each fight for the next. */
 const FIRST_VISIT_SCORE = 4000;
@@ -47,6 +48,11 @@ const BOSS_CORE_X = 12;
 export const BOSS_CHANNEL = 9;
 /** Steps after the boss appears between which it introduces itself. It fights once finished. */
 const BOSS_TALK = { from: 75, until: 315 };
+
+/** How much fight a boss has left, teeth included, from 1 down to 0. */
+export function bossHealth({ hp, plates, maxHealth }: Boss): number {
+  return plates.reduce((sum, plate) => sum + Math.max(0, plate), Math.max(0, hp)) / maxHealth;
+}
 
 export function isBossTalking(boss: Boss): boolean {
   return boss.age >= BOSS_TALK.from && boss.age < BOSS_TALK.until;
@@ -156,9 +162,8 @@ export class World {
       dx *= Math.SQRT1_2;
       dy *= Math.SQRT1_2;
     }
-    const speed = (1.3 + this.loadout.speed * 0.45) * ROOM;
-    dx *= speed;
-    dy *= speed;
+    dx *= PIG_SPEED;
+    dy *= PIG_SPEED;
     const { owed } = this;
     if (input.drag) {
       owed.x += input.drag.x;
@@ -166,7 +171,7 @@ export class World {
     }
     const distance = Math.hypot(owed.x, owed.y);
     if (distance > 0) {
-      const step = Math.min(1, (speed * TOUCH_BOOST) / distance);
+      const step = Math.min(1, TOUCH_SPEED / distance);
       dx = owed.x * step;
       dy = owed.y * step;
       // Forget what's left of a very fast swipe, or the pig would drift on after the thumb.
@@ -199,15 +204,16 @@ export class World {
     const throwers = [p, ...this.piglets()];
     if (this.fireCooldown <= 0) {
       const { damage, cooldown, hw, hh, fries } = BURGERS[this.loadout.burger];
-      this.fireCooldown = cooldown;
+      const { rate, flight } = turboBoost(this.loadout.turbo);
+      this.fireCooldown = Math.round(cooldown / rate);
       this.sounds.push('shot');
       for (const t of throwers) {
         const x = t.x + 14;
-        this.addShot({ kind: 'burger', x, y: t.y, hw, hh, vx: 5 * ROOM, vy: 0, damage });
+        this.addShot({ kind: 'burger', x, y: t.y, hw, hh, vx: 5 * ROOM * flight, vy: 0, damage });
         if (!fries) continue;
         for (const direction of [-1, 1]) {
           this.addShot({
-            kind: 'fry', x, y: t.y + direction * 5, hw: 4, hh: 4, vx: 3.8, vy: 3.8 * direction, damage: 1.5,
+            kind: 'fry', x, y: t.y + direction * 5, hw: 4, hh: 4, vx: 3.8 * flight, vy: 3.8 * flight * direction, damage: 1.5,
           });
         }
       }
@@ -335,6 +341,7 @@ export class World {
     this.boss = {
       name: this.stage.boss,
       x: WIDTH + 50, y: PLAY_HEIGHT / 2, hw: 34, hh: 30, hp, maxHp: hp, final,
+      maxHealth: hp + plateHp * BOSS_PLATE_X.length,
       plates: BOSS_PLATE_X.map(() => plateHp), age: 0,
     };
     // Turrets would be stranded when their ground sinks away.
@@ -450,7 +457,7 @@ export class World {
     }
     const fighting = b.age - BOSS_TALK.until;
     if (fighting < 0) return;
-    b.y = PLAY_HEIGHT / 2 + Math.sin(fighting * 0.012) * 50;
+    b.y = PLAY_HEIGHT / 2 + Math.sin(fighting * 0.008) * 45;
     if (this.respawning > 0) return;
     const { throwEvery, poops } = BOSS_FIGHT[b.final ? 'final' : 'visit'];
     if (b.age % Math.max(60, throwEvery - this.loop * 15) === 0) {
@@ -458,7 +465,7 @@ export class World {
       this.sounds.push('toot');
     }
     if (b.age % 160 === 0) {
-      this.fireAtPlayer(b.x - 24, b.y, 'cheese', 4);
+      this.fireAtPlayer(b.x - 24, b.y, BOSSES[b.name].lobs, 4);
       this.sounds.push('spit');
     }
   }

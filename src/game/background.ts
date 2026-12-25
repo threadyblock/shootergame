@@ -38,6 +38,15 @@ export const THEMES = {
     ground: '#0a2a4d',
     edge: ['#2fd6a0', '#dcffd2'],
   },
+  twilight: {
+    sky: [[0, 256, 75, 15], [0.3, 266, 70, 28], [0.55, 276, 66, 42], [0.78, 284, 68, 58], [1, 292, 78, 74]],
+    sun: ['#ffffff', '#e3b8ff', '#9a4dff'],
+    rays: 'rgba(235, 205, 255, 0.12)',
+    ripple: (spread, tick) => 278 + Math.sin(spread * 0.035 + tick * 0.008) * 26,
+    waves: [276, -6],
+    ground: '#240b45',
+    edge: ['#a85cff', '#f3d9ff'],
+  },
 } satisfies Record<string, Theme>;
 export type ThemeName = keyof typeof THEMES;
 

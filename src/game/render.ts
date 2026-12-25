@@ -4,8 +4,8 @@ import { drawBackground, THEMES } from './background';
 import { BOSSES } from './bosses';
 import { BUTTERFLIES, type Butterfly } from './cast';
 import { BURGERS, isAvailable, METER } from './powerups';
-import type { Enemy } from './types';
-import { BOSS_CHANNEL, BOSS_PLATE_X, isBossTalking, type World } from './world';
+import type { Boss, Enemy } from './types';
+import { BOSS_CHANNEL, BOSS_PLATE_X, bossHealth, isBossTalking, type World } from './world';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -115,7 +115,7 @@ const isButterfly = (look: Enemy['look']): look is Butterfly => (BUTTERFLIES as 
 function drawEnemy(ctx: Ctx, { kind, look, x, y, age }: Enemy): void {
   if (!isButterfly(look)) {
     const wobble = kind === 'turret' ? 0 : Math.sin(age * 0.12) * (kind === 'fan' ? 0.3 : 0.1);
-    stamp(ctx, ART.produce[look], x, y, 1, wobble);
+    stamp(ctx, ART.food[look], x, y, 1, wobble);
     return;
   }
   const resting = kind === 'turret';
@@ -169,6 +169,7 @@ export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
   }
   ctx.restore();
 
+  if (boss) drawBossHealth(ctx, boss);
   if (boss && isBossTalking(boss)) drawBossLine(ctx, BOSSES[boss.name].line);
   if (world.announcing > 0 && !boss) {
     ctx.globalAlpha = Math.min(1, world.announcing / 30);
@@ -178,10 +179,25 @@ export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
   drawHud(ctx, world, highScore);
 }
 
-/** The boss's introduction, wrapped to three short lines. */
+function drawBossHealth(ctx: Ctx, boss: Boss): void {
+  const [width, height, y] = [140, 6, 25];
+  const x = (UI_WIDTH - width) / 2;
+  const health = bossHealth(boss);
+  drawText(ctx, BOSSES[boss.name].title, UI_WIDTH / 2, 19, '#ffffff', 7, 'center');
+  ctx.fillStyle = '#240a3f';
+  ctx.beginPath();
+  ctx.roundRect(x - 1.5, y - 1.5, width + 3, height + 3, 4);
+  ctx.fill();
+  ctx.fillStyle = health > 0.5 ? '#5fe07a' : health > 0.25 ? '#ffc93c' : '#ff4d5e';
+  ctx.beginPath();
+  ctx.roundRect(x, y, width * health, height, 3);
+  ctx.fill();
+}
+
+/** The boss's introduction, wrapped to short lines. */
 function drawBossLine(ctx: Ctx, line: string): void {
   const lines = line.match(/.{1,19}(\s|$)/g) ?? [];
-  const [x, y, width] = [118, 26, 152];
+  const [x, y, width] = [118, 36, 152];
   drawBubble(ctx, x, y, width, lines.length * 14 + 10);
   lines.forEach((text, i) => {
     drawText(ctx, text.trim(), x + width / 2, y + 12.5 + i * 14, '#3b1233', 11, 'center', false);

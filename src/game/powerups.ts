@@ -1,8 +1,8 @@
 /** Slots bought with the power-up button. Burger upgrades are separate and automatic. */
-export const METER = ['speed', 'rings', 'piglet', 'shield'] as const;
+export const METER = ['turbo', 'rings', 'piglet', 'shield'] as const;
 export type PowerUp = (typeof METER)[number];
 
-export const MAX_SPEED = 5;
+export const MAX_TURBO = 4;
 export const MAX_PIGLETS = 4;
 export const SHIELD_HITS = 5;
 
@@ -17,12 +17,18 @@ export const BURGERS: BurgerLevel[] = [
   { name: 'FRIES!', damage: 3, cooldown: 9, hw: 7.5, hh: 7.5, fries: true },
 ];
 
+/** How often burgers are thrown and how fast they fly, relative to no turbo. */
+export function turboBoost(turbo: number): { rate: number; flight: number } {
+  return { rate: 1 + turbo * 0.12, flight: 1 + turbo * 0.12 };
+}
+
 export interface Loadout {
   /** Highlighted meter slot, or -1 when nothing is highlighted. */
   cursor: number;
   /** Index into BURGERS. */
   burger: number;
-  speed: number;
+  /** Times burgers have been sped up. */
+  turbo: number;
   /** Onion rings that drop and roll along the ground. */
   rings: boolean;
   /** Helpers that follow the pig and copy its weapons. */
@@ -31,10 +37,10 @@ export interface Loadout {
 }
 
 export function newLoadout(): Loadout {
-  return { cursor: -1, burger: 0, speed: 0, rings: false, piglets: 0, shield: 0 };
+  return { cursor: -1, burger: 0, turbo: 0, rings: false, piglets: 0, shield: 0 };
 }
 
-/** Losing a pig costs one topping, one piglet and any shield; speed and onion rings are kept. */
+/** Losing a pig costs one topping, one piglet and any shield; turbo and onion rings are kept. */
 export function loseUpgrades(loadout: Loadout): void {
   loadout.burger = Math.max(0, loadout.burger - 1);
   loadout.piglets = Math.max(0, loadout.piglets - 1);
@@ -49,7 +55,7 @@ export function collectToken(loadout: Loadout): void {
 
 export function isAvailable(loadout: Loadout, power: PowerUp): boolean {
   switch (power) {
-    case 'speed': return loadout.speed < MAX_SPEED;
+    case 'turbo': return loadout.turbo < MAX_TURBO;
     case 'rings': return !loadout.rings;
     case 'piglet': return loadout.piglets < MAX_PIGLETS;
     case 'shield': return loadout.shield === 0;
@@ -61,7 +67,7 @@ export function activatePowerUp(loadout: Loadout): boolean {
   const power = METER[loadout.cursor];
   if (!power || !isAvailable(loadout, power)) return false;
   switch (power) {
-    case 'speed': loadout.speed++; break;
+    case 'turbo': loadout.turbo++; break;
     case 'rings': loadout.rings = true; break;
     case 'piglet': loadout.piglets++; break;
     case 'shield': loadout.shield = SHIELD_HITS; break;
