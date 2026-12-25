@@ -323,6 +323,7 @@ test('a beaten boss swells up and pops before play goes on', () => {
     if (world.boss?.defeated !== undefined) {
       popping++;
       expect(bossHealth(world.boss)).toBe(0);
+      expect(world.cheering).toBeGreaterThan(0);
       expect(world.bullets).toHaveLength(0);
     }
     world.invulnerable = 10;

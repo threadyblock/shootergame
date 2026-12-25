@@ -53,6 +53,8 @@ const POP_AFTER = { visit: 75, final: 130 };
 const PARTY_COLORS = ['#ff5fc4', '#ffe81f', '#6ff2d6', '#ff8a1f', '#b06bff', '#7cf06a', '#ffffff'];
 export const UPGRADE_STEPS = 100;
 export const FLASH_STEPS = 14;
+/** Steps Dad stays up cheering after a boss is beaten. */
+export const CHEER_STEPS = 180;
 /** Where the finale's straw ends, relative to the boss, and the angles it sprays at, below straight ahead. */
 const STRAW = { x: -20, y: -58 };
 const SPRAY_ANGLES = [-0.1, 0.2, 0.5, 0.8, 1.1];
@@ -101,6 +103,8 @@ export class World {
   announcing = ANNOUNCE_STEPS;
   /** Steps left of the sweep that upgrades the graphics. */
   upgrading = 0;
+  /** Steps left of Dad cheering. */
+  cheering = 0;
   /** Steps left of the flash as a boss pops. */
   flash = 0;
   /** Times all the stages have been cleared; raises enemy fire rate and bullet speed. */
@@ -110,8 +114,8 @@ export class World {
   respawning = 0;
   gameOver = false;
   tick = 0;
-  /** Sounds since last drained; 'taunt' asks for the boss's line to be spoken. */
-  sounds: (SoundName | 'taunt')[] = [];
+  /** Sounds since last drained; 'taunt' and 'cheer' ask for the boss's or Dad's line to be spoken. */
+  sounds: (SoundName | 'taunt' | 'cheer')[] = [];
 
   /** Terrain height multiplier: sinks to 0 to clear the stage for the boss. */
   private terrainLevel = 1;
@@ -166,6 +170,7 @@ export class World {
     if (this.announcing > 0) this.announcing--;
     if (this.upgrading > 0) this.upgrading--;
     if (this.flash > 0) this.flash--;
+    if (this.cheering > 0) this.cheering--;
     if (this.respawning > 0) {
       if (--this.respawning === 0) this.respawn();
     } else {
@@ -551,11 +556,12 @@ export class World {
 
   private defeatBoss(b: Boss): void {
     b.defeated = 0;
+    this.cheering = CHEER_STEPS;
     this.bullets = [];
     this.enemies = [];
     this.invulnerable = POP_AFTER.final + INVULNERABLE_STEPS;
     this.addScore(this.bossRules(b.final).score);
-    this.sounds.push('blast', 'explode');
+    this.sounds.push('blast', 'explode', 'cheer');
   }
 
   /** Small bangs all over a beaten boss, then a huge one. */
@@ -583,7 +589,10 @@ export class World {
     const before = this.graphics;
     this.fightsWon = 0;
     this.stageIndex = (this.stageIndex + 1) % this.stages.length;
-    if (this.stageIndex === 0) this.loop++;
+    if (this.stageIndex === 0) {
+      this.loop++;
+      this.cheering = 0; // The win screen takes over.
+    }
     this.announcing = ANNOUNCE_STEPS;
     if (this.graphics > before) {
       this.upgrading = UPGRADE_STEPS;

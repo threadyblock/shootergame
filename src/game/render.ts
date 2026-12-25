@@ -1,11 +1,12 @@
 import { HUD_HEIGHT, PLAY_HEIGHT, ROOM, UI_PLAY_HEIGHT, UI_WIDTH, WIDTH } from '../config';
+import { drawCheer } from './cheer';
 import { ART, drawBoss, drawBubble, stamp, useGraphics, type Graphics } from './art';
 import { drawBackground, THEMES } from './background';
 import { BOSSES } from './bosses';
 import { BUTTERFLIES, type Butterfly } from './cast';
 import { BURGERS, isAvailable, METER } from './powerups';
 import type { Boss, Enemy } from './types';
-import { BOSS_CHANNEL, BOSS_PLATE_X, bossHealth, FIGHTS_PER_LEVEL, FLASH_STEPS, isBossTalking, popProgress, UPGRADE_STEPS, type World } from './world';
+import { BOSS_CHANNEL, BOSS_PLATE_X, bossHealth, CHEER_STEPS, FIGHTS_PER_LEVEL, FLASH_STEPS, isBossTalking, popProgress, UPGRADE_STEPS, type World } from './world';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -293,6 +294,7 @@ export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
     ctx.fillRect(0, 0, UI_WIDTH, UI_PLAY_HEIGHT);
   }
 
+  if (world.cheering > 0) drawCheer(ctx, CHEER_STEPS - world.cheering, world.cheering);
   if (boss?.defeated !== undefined) drawVictory(ctx, boss, world.stage.finale);
   if (boss) drawBossHealth(ctx, boss, world.stage.finale);
   if (boss && isBossTalking(boss)) drawBossLine(ctx, boss, world.stage.finale);

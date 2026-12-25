@@ -4,6 +4,7 @@ import type { Input } from '../engine/input';
 import { ART, prepareArt, stamp, useGraphics } from './art';
 import { BOSSES } from './bosses';
 import { drawBackground } from './background';
+import { CHEER_SPOKEN } from './cheer';
 import { drawLogo, TITLE } from './logo';
 import { BURGERS } from './powerups';
 import { drawPig, drawText, drawWorld } from './render';
@@ -88,7 +89,8 @@ export class Game {
         const { loop } = this.world;
         this.world.step(input);
         for (const sound of this.world.sounds.splice(0)) {
-          if (sound !== 'taunt') this.audio.play(sound);
+          if (sound === 'cheer') this.audio.speak(CHEER_SPOKEN, 1);
+          else if (sound !== 'taunt') this.audio.play(sound);
           else if (this.world.boss) {
             const { name, fight } = this.world.boss;
             const { line, pitch } = BOSSES[name];

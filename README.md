@@ -51,6 +51,7 @@ npm run build    # type-check and build to dist/
 | `src/game/cast.ts` | Which food or butterfly each enemy is |
 | `src/game/bosses.ts` | The bosses' lines, voices and ammunition |
 | `src/game/art.ts` | Cartoon characters and food, in three styles |
+| `src/game/cheer.ts` | Dad popping up to cheer when a boss is beaten |
 | `src/game/light.ts` | The lighting that makes the art look shaded or 3D |
 | `src/game/background.ts` | The skies and each level's colours |
 | `src/game/logo.ts` | Title text and its lettering |
