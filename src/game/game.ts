@@ -1,7 +1,10 @@
 import { HEIGHT, WIDTH } from '../config';
 import type { Audio } from '../engine/audio';
 import type { Input } from '../engine/input';
+import { ART, stamp } from './art';
 import { drawBackground } from './background';
+import { drawLogo, TITLE } from './logo';
+import { BURGERS } from './powerups';
 import { drawPig, drawText, drawWorld } from './render';
 import { STAGE_1 } from './stage';
 import { World } from './world';
@@ -83,13 +86,18 @@ export class Game {
     const { touch } = this.input;
     if (this.screen === 'title') {
       drawBackground(ctx, this.tick);
-      line('SHOOTERGAME', 82, '#ffe45c', 30);
-      drawPig(ctx, WIDTH / 2, 40 + Math.sin(this.tick * 0.05) * 4, this.tick, 1.7);
-      if (this.tick % 60 < 40) line(touch ? 'TAP TO START' : 'PRESS ENTER', 114, '#ffffff', 10);
+      const [names, event, year] = TITLE;
+      const bob = Math.sin(this.tick * 0.05) * 4;
+      drawLogo(ctx, names, WIDTH / 2, 9, 1.5, false);
+      drawLogo(ctx, event, WIDTH / 2, 38, 2.7, true);
+      drawLogo(ctx, year, WIDTH / 2, 78, 2.3, true);
+      drawPig(ctx, 76, 90 + bob, this.tick, 1.5);
+      stamp(ctx, ART.burgers[BURGERS.length - 1], WIDTH - 76, 90 - bob, 1.9, Math.sin(this.tick * 0.03) * 0.2);
+      if (this.tick % 60 < 40) line(touch ? 'TAP TO START' : 'PRESS ENTER', 122, '#ffffff', 10);
       const help = touch
         ? ['DRAG ANYWHERE TO MOVE', 'YOUR PIG THROWS BURGERS BY ITSELF', 'TAP THE ROUND BUTTON TO POWER UP']
         : ['MOVE  ARROWS / WASD', 'THROW  SPACE / Z     POWER UP  X / SHIFT', 'PAUSE  P / ENTER    MUTE  M'];
-      help.forEach((text, i) => line(text, 140 + i * 12, '#ffffff'));
+      help.forEach((text, i) => line(text, 142 + i * 12, '#ffffff'));
       line(`HI ${String(this.highScore).padStart(6, '0')}`, 190);
       return;
     }

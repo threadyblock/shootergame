@@ -47,6 +47,7 @@ npm run build    # type-check and build to dist/
 | `src/game/produce.ts` | Which fruit or vegetable each enemy is |
 | `src/game/art.ts` | Cartoon characters and food |
 | `src/game/background.ts` | The sunset |
+| `src/game/logo.ts` | Title text and its lettering |
 | `src/game/render.ts` | Puts the scene and HUD together |
 
 The simulation doesn't touch the DOM, so the tests run it headlessly. To change the level, edit `STAGE_1` in `stage.ts`.
