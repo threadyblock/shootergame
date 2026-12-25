@@ -1,5 +1,5 @@
 import { INSET, UI_HEIGHT, UI_WIDTH } from '../config';
-import { useGraphics } from './art';
+import { ART, stamp, useGraphics } from './art';
 import { drawBackground } from './background';
 import type { Hero } from './heroes';
 import { BOARD_TITLE, drawLogo, ENTRY_TITLE } from './logo';
@@ -8,6 +8,27 @@ import { drawHero, drawText } from './render';
 import type { Scores } from './scores';
 
 const MEDALS = ['#ffe81f', '#e4ecff', '#ffb070'];
+
+const BUTTON = { y: 199, width: 150, height: 20 };
+
+/** The title screen's way in to the leaderboard. */
+export function drawBoardButton(ctx: CanvasRenderingContext2D, touch: boolean): void {
+  const { y, width, height } = BUTTON;
+  ctx.fillStyle = 'rgba(75, 34, 117, 0.92)';
+  ctx.strokeStyle = '#ffe81f';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(UI_WIDTH / 2 - width / 2, y - height / 2, width, height, 8);
+  ctx.fill();
+  ctx.stroke();
+  for (const side of [-1, 1]) stamp(ctx, ART.token, UI_WIDTH / 2 + side * (width / 2 - 13), y, 0.8);
+  drawText(ctx, touch ? 'TOP 10 SCORES' : 'TOP 10 SCORES: L', UI_WIDTH / 2, y + 0.5, '#ffe81f', 10, 'center');
+}
+
+/** Whether a tap, given as fractions of the screen, is on the button or near enough for a thumb. */
+export function onBoardButton({ x, y }: { x: number; y: number }): boolean {
+  return Math.abs(x * UI_WIDTH - UI_WIDTH / 2) <= BUTTON.width / 2 + 8 && Math.abs(y * UI_HEIGHT - BUTTON.y) <= BUTTON.height / 2 + 6;
+}
 
 /** The top 10. `celebrate` picks out the score that was just entered. */
 export function drawBoard(ctx: CanvasRenderingContext2D, tick: number, scores: Scores, hero: Hero, celebrate: boolean, prompt?: string): void {

@@ -1,4 +1,4 @@
-export type Action = 'up' | 'down' | 'left' | 'right' | 'fire' | 'power' | 'start' | 'mute';
+export type Action = 'up' | 'down' | 'left' | 'right' | 'fire' | 'power' | 'start' | 'mute' | 'scores';
 
 /** What the simulation sees each step. */
 export interface InputState {
@@ -18,6 +18,7 @@ const KEYS: Record<string, Action> = {
   KeyX: 'power', ShiftLeft: 'power', ShiftRight: 'power',
   Enter: 'start', KeyP: 'start', Escape: 'start',
   KeyM: 'mute',
+  KeyL: 'scores',
 };
 
 /** Standard gamepad mapping: button index -> action. */

@@ -4,7 +4,7 @@ import type { Input } from '../engine/input';
 import { ART, prepareArt, stamp, useGraphics } from './art';
 import { BOSSES } from './bosses';
 import { drawBackground } from './background';
-import { drawBoard, drawEntry } from './board';
+import { drawBoard, drawBoardButton, drawEntry, onBoardButton } from './board';
 import { CHEER_SPOKEN } from './cheer';
 import { DYLAN_SPOKEN } from './dylan';
 import { NameEntry } from './entry';
@@ -27,6 +27,8 @@ const SELECT_HOLD = 20;
 const CHOSEN_HOLD = 45;
 /** Steps before the leaderboard can be dismissed. */
 const BOARD_HOLD = 45;
+/** The same when it was opened from the title, so a double tap doesn't close it. */
+const BROWSE_HOLD = 15;
 /** The title takes turns with the leaderboard: steps for each round, and the step the leaderboard appears. */
 const TITLE_ROUND = 1080;
 const TITLE_BOARD_FROM = 660;
@@ -96,6 +98,8 @@ export class Game {
   private next: 'title' | 'select' = 'title';
   private titleAt = 0;
   private boardAt = 0;
+  /** Whether the leaderboard was opened from the title, rather than after a game. */
+  private browsing = false;
 
   constructor(private input: Input, private audio: Audio) {
     // Draw the fancier art while the title screen is up, a moment apart to keep it smooth.
@@ -115,12 +119,20 @@ export class Game {
     const paused = this.screen === 'paused';
     const { boss } = this.world;
     const facingBoss = boss && boss.defeated === undefined && (paused || this.screen === 'playing');
-    const menu = this.screen === 'title' || this.screen === 'select';
+    const menu = this.screen === 'title' || this.screen === 'select' || (this.screen === 'board' && this.browsing);
     this.audio.updateMusic(menu ? 'techno' : facingBoss && !this.world.stage.finale ? 'spooky' : this.world.stage.music, !paused);
 
     switch (this.screen) {
       case 'title':
-        if (input.pressed('start') || input.pressed('fire')) {
+        if (input.pressed('scores') || (input.point && !this.titleShowsBoard && onBoardButton(input.point))) {
+          this.pumped = true;
+          this.browsing = true;
+          this.next = 'title';
+          this.screen = 'board';
+          this.boardAt = this.tick;
+          this.audio.play('token');
+          this.scores.refresh();
+        } else if (input.pressed('start') || input.pressed('fire')) {
           // Browsers keep a page silent until it's touched, so the first press just drops the beat.
           if (!this.pumped && !this.audio.muted) {
             this.pumped = true;
@@ -152,12 +164,18 @@ export class Game {
           this.scores.submit(name, this.world.score, this.run);
           this.audio.play('power');
           this.audio.play('blast');
+          this.browsing = false;
           this.screen = 'board';
           this.boardAt = this.tick;
         } else if (name === '') this.leave();
         break;
       }
       case 'board':
+        if (this.browsing) {
+          const close = input.pressed('start') || input.pressed('fire') || input.pressed('scores') || input.point;
+          if (close && this.tick - this.boardAt > BROWSE_HOLD) this.leave();
+          break;
+        }
         if (input.pressed('start') && this.tick - this.boardAt > BOARD_HOLD && this.scores.state !== 'saving') this.leave();
         break;
       case 'playing': {
@@ -203,6 +221,11 @@ export class Game {
     }
     this.screen = 'entry';
     this.nameEntry.open(this.scores.lastName);
+  }
+
+  /** The title takes turns with the leaderboard. */
+  private get titleShowsBoard(): boolean {
+    return this.scores.entries.length > 0 && (this.tick - this.titleAt) % TITLE_ROUND >= TITLE_BOARD_FROM;
   }
 
   private leave(): void {
@@ -271,7 +294,7 @@ export class Game {
     const { scores } = this;
     if (this.screen === 'title') {
       const start = this.pumped || this.audio.muted ? (touch ? 'TAP TO START' : 'PRESS ENTER') : `${touch ? 'TAP' : 'PRESS ENTER'} TO DROP THE BEAT!`;
-      if (scores.entries.length && (this.tick - this.titleAt) % TITLE_ROUND >= TITLE_BOARD_FROM) {
+      if (this.titleShowsBoard) {
         drawBoard(ctx, this.tick, scores, this.hero, false, start);
         return;
       }
@@ -296,7 +319,8 @@ export class Game {
         ? ['DRAG ANYWHERE TO MOVE', 'BURGERS THROW THEMSELVES', 'TAP THE ROUND BUTTON TO POWER UP']
         : ['MOVE  ARROWS / WASD', 'THROW  SPACE / Z     POWER UP  X / SHIFT', 'PAUSE  P / ENTER    MUTE  M'];
       help.forEach((text, i) => line(text, 142 + i * 12, '#ffffff'));
-      line(`HI ${String(this.highScore).padStart(6, '0')}`, 190);
+      line(`HI ${String(this.highScore).padStart(6, '0')}`, 180);
+      drawBoardButton(ctx, touch);
       return;
     }
     if (this.screen === 'select') {
@@ -315,6 +339,10 @@ export class Game {
       return;
     }
     if (this.screen === 'board') {
+      if (this.browsing) {
+        drawBoard(ctx, this.tick, scores, this.hero, false, `${touch ? 'TAP' : 'PRESS ENTER'} TO GO BACK`);
+        return;
+      }
       const onward = this.next === 'title' ? 'TO CONTINUE' : 'TO PLAY AS A BOSS!';
       drawBoard(ctx, this.tick, scores, this.world.hero, true, `${touch ? 'TAP' : 'PRESS ENTER'} ${onward}`);
       return;
