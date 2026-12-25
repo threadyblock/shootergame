@@ -32,7 +32,7 @@ npm run build    # type-check and build to dist/
 - The pig farts as it flies, and lets out a big one with every token. It's just for show.
 - The shield absorbs five hits, but not terrain.
 - You start with five pigs. Losing one costs a topping, a piglet and any shield, and returns you to the last checkpoint, or straight back into the fight if a boss is on screen.
-- Level 1 is a sunset full of grumpy fruit and vegetables, with Auntie Sarah, a giant poop, as the boss. Level 2 is a blue and green lagoon full of butterflies, ruled by Uncle Richard, a wedge of moldy cheese. Level 3 is a purple twilight full of Chinese food, with Auntie Kelly, a grumpy bottom with a blonde ponytail. The levels then repeat, harder.
+- Level 1 is a sunset full of grumpy fruit and vegetables, with Auntie Sarah, a giant poop, as the boss. Level 2 is a blue and green lagoon full of butterflies, ruled by Uncle Richard, a wedge of moldy cheese. Level 3 is a purple twilight full of Chinese food, with Auntie Kelly, a grumpy bottom with a blonde ponytail. Beat her for the win screen; the levels then repeat, harder.
 - Once a boss has introduced itself, throw burgers into its mouth to knock out the teeth, then hit the tongue. The meter at the top shows how much fight it has left. The level's boss drops in for a shorter fight at 4,000 points and then every 6,000 points after each win (which earns a bonus pig), and waits at the end of the level for the full one.
 
 ## Code layout
@@ -43,6 +43,7 @@ npm run build    # type-check and build to dist/
 | `src/config.ts` | Resolution, scroll speed, lives |
 | `src/engine/` | Fixed-timestep loop, keyboard/gamepad/touch input, screen layout, synthesised sound effects and music (`song.ts` has the tunes: a march, and a spooky one for boss fights) |
 | `src/game/game.ts` | Title, playing, paused and game-over screens |
+| `src/game/win.ts` | The party for beating the last boss |
 | `src/game/world.ts` | The simulation: player, enemies, boss, collisions |
 | `src/game/stage.ts` | Level data: terrain, enemy waves, checkpoints |
 | `src/game/powerups.ts` | Power meter rules |

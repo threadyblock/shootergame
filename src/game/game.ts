@@ -8,10 +8,12 @@ import { drawLogo, TITLE } from './logo';
 import { BURGERS } from './powerups';
 import { drawPig, drawText, drawWorld } from './render';
 import { STAGES } from './stage';
+import { drawWinScreen } from './win';
 import { World } from './world';
 
-/** Steps before game over can be dismissed, so a frantic tap doesn't skip it. */
+/** Steps before each screen can be dismissed, so a frantic tap doesn't skip it. */
 const GAME_OVER_HOLD = 45;
+const WIN_HOLD = 120;
 const HIGH_SCORE_KEY = 'shootergame.highScore';
 
 function loadHighScore(): number {
@@ -30,13 +32,14 @@ function saveHighScore(score: number): void {
   }
 }
 
-/** Title -> playing <-> paused -> game over -> title. */
+/** Title -> playing <-> paused -> game over -> title. Beating the last boss shows the win screen, then play goes on. */
 export class Game {
-  screen: 'title' | 'playing' | 'paused' | 'gameover' = 'title';
+  screen: 'title' | 'playing' | 'paused' | 'gameover' | 'won' = 'title';
   world = new World(STAGES);
   private highScore = loadHighScore();
   private tick = 0;
-  private gameOverAt = 0;
+  /** When the game was last over or won. */
+  private endedAt = 0;
 
   constructor(private input: Input, private audio: Audio) {}
 
@@ -64,13 +67,20 @@ export class Game {
         if (input.pressed('start')) this.screen = 'playing';
         break;
       case 'gameover':
-        if (input.pressed('start') && this.tick - this.gameOverAt > GAME_OVER_HOLD) this.screen = 'title';
+        if (input.pressed('start') && this.tick - this.endedAt > GAME_OVER_HOLD) this.screen = 'title';
         break;
-      case 'playing':
+      case 'won': {
+        const age = this.tick - this.endedAt;
+        if (input.pressed('start') && age > WIN_HOLD) this.screen = 'playing';
+        else if (age % 90 === 60) this.audio.play(age % 360 === 330 ? 'blast' : 'toot');
+        break;
+      }
+      case 'playing': {
         if (input.pressed('start')) {
           this.screen = 'paused';
           break;
         }
+        const { loop } = this.world;
         this.world.step(input);
         for (const sound of this.world.sounds.splice(0)) {
           if (sound !== 'taunt') this.audio.play(sound);
@@ -80,12 +90,14 @@ export class Game {
           }
         }
         this.highScore = Math.max(this.highScore, this.world.score);
-        if (this.world.gameOver) {
+        const won = this.world.loop > loop;
+        if (won || this.world.gameOver) {
           saveHighScore(this.highScore);
-          this.gameOverAt = this.tick;
-          this.screen = 'gameover';
+          this.endedAt = this.tick;
+          this.screen = won ? 'won' : 'gameover';
         }
         break;
+      }
     }
   }
 
@@ -109,6 +121,12 @@ export class Game {
         : ['MOVE  ARROWS / WASD', 'THROW  SPACE / Z     POWER UP  X / SHIFT', 'PAUSE  P / ENTER    MUTE  M'];
       help.forEach((text, i) => line(text, 142 + i * 12, '#ffffff'));
       line(`HI ${String(this.highScore).padStart(6, '0')}`, 190);
+      return;
+    }
+    if (this.screen === 'won') {
+      const age = this.tick - this.endedAt;
+      const prompt = `${touch ? 'TAP' : 'PRESS ENTER'} FOR LEVEL ${this.world.level}`;
+      drawWinScreen(ctx, age, this.world.score, age > WIN_HOLD ? prompt : undefined);
       return;
     }
     drawWorld(ctx, this.world, this.highScore);

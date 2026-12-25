@@ -26,7 +26,9 @@ const GLYPHS: Record<string, Glyph> = {
   T: { width: 8, strokes: [[[0, 0], [8, 0]], [[4, 0], [4, 10]]] },
   // S and T share one long top bar.
   ST: { width: 18, strokes: [[[18, 0], [2, 0], [0, 1.5], [0, 3.5], [2, 5], [5, 5], [7, 6.5], [7, 8.5], [5, 10], [0, 10]], [[14, 0], [14, 10]]] },
+  U: { width: 7.5, strokes: [[[0, 0], [0, 8], [2, 10], [5.5, 10], [7.5, 8], [7.5, 0]]] },
   V: { width: 8, strokes: [[[0, 0], [3, 10], [5, 10], [8, 0]]] },
+  W: { width: 11, strokes: [[[0, 0], [2.4, 10], [3.6, 10], [5.5, 2.5], [7.4, 10], [8.6, 10], [11, 0]]] },
   Y: { width: 8, strokes: [[[0, 0], [4, 5], [8, 0]], [[4, 5], [4, 10]]] },
   '0': { width: 7.5, strokes: [ZERO] },
   '2': { width: 7, strokes: [[[0, 0], [5, 0], [7, 1.5], [7, 3.5], [5, 5], [2, 5], [0, 6.5], [0, 10], [7, 10]]] },
@@ -75,4 +77,5 @@ export function drawLogo(
   ctx.restore();
 }
 
+export const WIN_TITLE = 'You win!!!';
 export const TITLE = ['Jackie, Penelope, Evelyn', 'Fart Fest', '2000!!!'] as const;
