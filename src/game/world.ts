@@ -21,8 +21,18 @@ const ENEMY_STATS: Record<EnemyKind, { hp: number; hw: number; hh: number; score
   turret: { hp: 2, hw: 7, hh: 8, score: 200 },
 };
 
-export const BOSS_CORE_HP = 36;
-const BOSS_PLATE_HP = 5;
+/** Mid-level visits are much lighter fights than the one that ends the level. */
+const BOSS_FIGHT = {
+  visit: { hp: 6, plateHp: 2, score: 2000, throwEvery: 150, poops: [-26, 26] },
+  final: { hp: 36, plateHp: 5, score: 10000, throwEvery: 105, poops: [-26, -13, 13, 26] },
+};
+/** Score that brings the boss's first visit, then the points needed after each fight for the next. */
+const FIRST_VISIT_SCORE = 4000;
+const VISIT_EVERY = 6000;
+/** No visits this close to the end of the level, where she's about to appear anyway. */
+const NO_VISIT_ZONE = 400;
+/** Steps for the terrain to sink away for a visit, or rise back afterwards. */
+const TERRAIN_SHIFT_STEPS = 90;
 /** Horizontal offsets, from the boss centre, of the teeth (plates) shielding her tongue (core). */
 export const BOSS_PLATE_X = [-14, -4, 6];
 const BOSS_CORE_X = 12;
@@ -67,6 +77,9 @@ export class World {
   /** Sounds since last drained; 'taunt' asks for the boss's line to be spoken. */
   sounds: (SoundName | 'taunt')[] = [];
 
+  /** Terrain height multiplier: sinks to 0 to clear the stage for the boss. */
+  private terrainLevel = 1;
+  private nextVisit = FIRST_VISIT_SCORE;
   private nextSpawn = 0;
   private fireCooldown = 0;
   private ringCooldown = 0;
@@ -108,7 +121,7 @@ export class World {
   /** Playable vertical range at a screen x. */
   gapAt(x: number): { top: number; bottom: number } {
     const { floor, ceiling } = terrainAt(this.stage, this.distance + x - WIDTH);
-    return { top: ceiling, bottom: PLAY_HEIGHT - floor };
+    return { top: ceiling * this.terrainLevel, bottom: PLAY_HEIGHT - floor * this.terrainLevel };
   }
 
   // --- player ---
@@ -118,7 +131,10 @@ export class World {
     if (this.invulnerable > 0) this.invulnerable--;
     let dx = Number(input.held('right')) - Number(input.held('left'));
     let dy = Number(input.held('down')) - Number(input.held('up'));
-    if (dx && dy) {
+    if (input.stick) {
+      dx = input.stick.x;
+      dy = input.stick.y;
+    } else if (dx && dy) {
       dx *= Math.SQRT1_2;
       dy *= Math.SQRT1_2;
     }
@@ -217,9 +233,10 @@ export class World {
     else this.respawning = RESPAWN_STEPS;
   }
 
-  /** Go back to the last checkpoint with an empty screen. */
+  /** Go back to the last checkpoint with an empty screen, or carry on the fight if the boss is here. */
   private respawn(): void {
-    this.startFrom(lastCheckpoint(this.stage, this.distance));
+    if (this.boss) this.clearField();
+    else this.startFrom(lastCheckpoint(this.stage, this.distance));
     this.player.x = 60;
     this.player.y = PLAY_HEIGHT / 2;
     this.invulnerable = INVULNERABLE_STEPS;
@@ -230,11 +247,15 @@ export class World {
     this.distance = distance;
     const next = this.stage.spawns.findIndex((s) => s.at >= distance);
     this.nextSpawn = next === -1 ? this.stage.spawns.length : next;
+    this.boss = undefined;
+    this.clearField();
+  }
+
+  private clearField(): void {
     this.shots = [];
     this.bullets = [];
     this.enemies = [];
     this.tokens = [];
-    this.boss = undefined;
   }
 
   private resetTrail(): void {
@@ -244,9 +265,9 @@ export class World {
 
   // --- stage ---
 
-  /** Distance scrolled per step right now; zero during the boss fight. */
+  /** Distance scrolled per step right now; zero during a boss fight. */
   get scroll(): number {
-    return this.distance < this.stage.length ? SCROLL_SPEED : 0;
+    return this.distance < this.stage.length && !this.boss ? SCROLL_SPEED : 0;
   }
 
   private advanceStage(): void {
@@ -255,12 +276,34 @@ export class World {
     while (this.nextSpawn < spawns.length && spawns[this.nextSpawn].at <= this.distance) {
       this.spawn(spawns[this.nextSpawn++]);
     }
-    if (this.distance >= this.stage.length && !this.boss) {
-      this.boss = {
-        x: WIDTH + 50, y: PLAY_HEIGHT / 2, hw: 34, hh: 30,
-        hp: BOSS_CORE_HP, plates: BOSS_PLATE_X.map(() => BOSS_PLATE_HP), age: 0,
-      };
+    this.shiftTerrain();
+    if (this.boss || this.respawning > 0) return;
+    if (this.distance >= this.stage.length) this.summonBoss(true);
+    else if (this.score >= this.nextVisit && this.distance < this.stage.length - NO_VISIT_ZONE) this.summonBoss(false);
+  }
+
+  private summonBoss(final: boolean): void {
+    const { hp, plateHp } = BOSS_FIGHT[final ? 'final' : 'visit'];
+    this.boss = {
+      x: WIDTH + 50, y: PLAY_HEIGHT / 2, hw: 34, hh: 30, hp, maxHp: hp, final,
+      plates: BOSS_PLATE_X.map(() => plateHp), age: 0,
+    };
+    // Turrets would be stranded when their ground sinks away.
+    for (const e of this.enemies) {
+      if (e.kind !== 'turret') continue;
+      e.dead = true;
+      this.explode(e.x, e.y, 14, JUICE[e.produce]);
     }
+  }
+
+  private shiftTerrain(): void {
+    const change = (this.boss ? -1 : 1) / TERRAIN_SHIFT_STEPS;
+    this.terrainLevel = Math.min(1, Math.max(0, this.terrainLevel + change));
+    if (this.boss || this.terrainLevel === 1) return;
+    // Nudge the pig clear as the ground rises back.
+    const p = this.player;
+    const { top, bottom } = this.gapAt(p.x);
+    p.y = Math.min(bottom - p.hh - 3, Math.max(top + p.hh + 3, p.y));
   }
 
   private spawn({ kind, y = PLAY_HEIGHT / 2, count = 1, onCeiling = false }: Spawn): void {
@@ -359,8 +402,9 @@ export class World {
     if (fighting < 0) return;
     b.y = PLAY_HEIGHT / 2 + Math.sin(fighting * 0.012) * 50;
     if (this.respawning > 0) return;
-    if (b.age % Math.max(60, 105 - this.loop * 15) === 0) {
-      for (const dy of [-26, -13, 13, 26]) this.addBullet(b.x - 34, b.y + dy, -2.5, 0, 'poop', 5, 4);
+    const { throwEvery, poops } = BOSS_FIGHT[b.final ? 'final' : 'visit'];
+    if (b.age % Math.max(60, throwEvery - this.loop * 15) === 0) {
+      for (const dy of poops) this.addBullet(b.x - 34, b.y + dy, -2.5, 0, 'poop', 5, 4);
       this.sounds.push('toot');
     }
     if (b.age % 160 === 0) {
@@ -389,10 +433,18 @@ export class World {
     for (let i = 0; i < 5; i++) {
       this.explode(b.x + (this.random() - 0.5) * 60, b.y + (this.random() - 0.5) * 50, 25, '#8a5230');
     }
-    this.addScore(10000);
+    this.addScore(BOSS_FIGHT[b.final ? 'final' : 'visit'].score);
+    this.nextVisit = this.score + VISIT_EVERY;
     this.sounds.push('clear', 'blast');
-    this.loop++;
-    this.startFrom(0);
+    if (b.final) {
+      this.loop++;
+      this.startFrom(0);
+    } else {
+      // A bonus pig, then carry on from the same spot in the level.
+      this.lives++;
+      this.boss = undefined;
+      this.bullets = [];
+    }
     this.invulnerable = INVULNERABLE_STEPS;
   }
 
@@ -422,7 +474,7 @@ export class World {
       }
       if (!s.dead && this.boss && overlaps(s, this.boss)) {
         this.hitBoss(this.boss, s);
-        if (!this.boss) return; // Defeated: every list was just reset.
+        if (!this.boss) return; // Defeated.
       }
     }
   }

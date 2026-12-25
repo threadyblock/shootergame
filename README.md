@@ -31,8 +31,8 @@ npm run build    # type-check and build to dist/
 - Tokens also move the highlight along the power meter: speed, rings (onion rings that roll along the ground), piglet (a helper that copies your weapons) and shield. Press the power-up button to buy the highlighted one.
 - The pig farts as it flies, and lets out a big one with every token. It's just for show.
 - The shield absorbs five hits, but not terrain.
-- You start with five pigs. Losing one costs a topping, a piglet and any shield, and returns you to the last checkpoint.
-- The boss is Auntie Sarah, a giant poop. Once she has introduced herself, throw burgers into her mouth to knock out her teeth, then hit her tongue. The stage then repeats, harder.
+- You start with five pigs. Losing one costs a topping, a piglet and any shield, and returns you to the last checkpoint, or straight back into the fight if Auntie Sarah is on screen.
+- The boss is Auntie Sarah, a giant poop. Once she has introduced herself, throw burgers into her mouth to knock out her teeth, then hit her tongue. She drops in for a shorter fight at 4,000 points and then every 6,000 points after you beat her (each win earns a bonus pig), and waits at the end of the stage for the full one. The stage then repeats, harder.
 
 ## Code layout
 

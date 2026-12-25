@@ -2,7 +2,7 @@ import { HUD_HEIGHT, PLAY_HEIGHT, WIDTH } from '../config';
 import { ART, drawAuntieSarah, drawBubble, stamp } from './art';
 import { drawBackground } from './background';
 import { BURGERS, isAvailable, METER } from './powerups';
-import { BOSS_CHANNEL, BOSS_CORE_HP, BOSS_LINE, BOSS_PLATE_X, isBossTalking, type World } from './world';
+import { BOSS_CHANNEL, BOSS_LINE, BOSS_PLATE_X, isBossTalking, type World } from './world';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -120,7 +120,7 @@ export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
     ctx.translate(boss.x, boss.y);
     drawAuntieSarah(
       ctx, BOSS_CHANNEL, boss.plates.map((hp, i) => ({ x: BOSS_PLATE_X[i], alive: hp > 0 })),
-      1 - boss.hp / BOSS_CORE_HP, boss.age, isBossTalking(boss),
+      1 - boss.hp / boss.maxHp, boss.age, isBossTalking(boss),
     );
     ctx.restore();
   }

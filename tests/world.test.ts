@@ -136,3 +136,45 @@ test('the boss introduces herself once before fighting', () => {
   expect(taunts).toBe(1);
   expect(world.bullets.length).toBeGreaterThan(0);
 });
+
+const TUNNEL: Stage = { ...EMPTY, terrain: [[0, 40, 40]] };
+
+test('the boss visits at a score milestone, then the level carries on from the same spot', () => {
+  const world = new World(TUNNEL, calm);
+  run(world, 100);
+  expect(world.boss).toBeUndefined();
+  world.score = 4000;
+  run(world, 1);
+  const { distance } = world;
+  expect(world.boss?.final).toBe(false);
+  run(world, 100);
+  expect(world.distance).toBe(distance);
+  expect(world.gapAt(200)).toEqual({ top: 0, bottom: PLAY_HEIGHT });
+
+  for (let i = 0; i < 6000 && world.boss; i++) {
+    world.invulnerable = 200;
+    world.player.y = world.boss.y;
+    world.step(hold('fire'));
+  }
+  expect(world.boss).toBeUndefined();
+  expect(world.loop).toBe(0);
+  world.player.y = PLAY_HEIGHT - 12;
+  run(world, 100);
+  expect(world.distance).toBeGreaterThan(distance);
+  expect(world.gapAt(200)).toEqual({ top: 40, bottom: PLAY_HEIGHT - 40 });
+  expect(world.player.y).toBeLessThan(PLAY_HEIGHT - 40);
+  expect(world.boss).toBeUndefined();
+});
+
+test('losing a pig to the boss keeps the damage already done', () => {
+  const world = new World({ ...EMPTY, length: 1 }, calm);
+  run(world, 400);
+  world.boss!.plates[0] = 0;
+  world.invulnerable = 0;
+  world.bullets.push({ ...world.player, vx: 0, vy: 0, look: 'seed', dead: false });
+  run(world, 1);
+  expect(world.respawning).toBeGreaterThan(0);
+  run(world, RESPAWN_STEPS);
+  expect(world.respawning).toBe(0);
+  expect(world.boss?.plates[0]).toBe(0);
+});

@@ -1,13 +1,18 @@
 import { expect, test } from 'vitest';
-import { stickActions } from '../src/engine/touch';
+import { stickVector } from '../src/engine/touch';
 
-test('small movements are ignored', () => {
-  expect(stickActions(3, -3)).toEqual([]);
+test('tiny jitters are ignored', () => {
+  expect(stickVector(1, -2)).toEqual({ x: 0, y: 0 });
 });
 
-test('the stick steers in eight directions', () => {
-  expect(stickActions(30, 4)).toEqual(['right']);
-  expect(stickActions(-4, -30)).toEqual(['up']);
-  expect(stickActions(25, -25)).toEqual(['right', 'up']);
-  expect(stickActions(-25, 25)).toEqual(['left', 'down']);
+test('short drags move slowly and longer ones reach full speed', () => {
+  expect(stickVector(9, 0).x).toBeCloseTo(0.5);
+  expect(stickVector(18, 0).x).toBeCloseTo(1);
+  expect(stickVector(60, 0).x).toBeCloseTo(1);
+});
+
+test('the stick steers at any angle without exceeding full speed', () => {
+  const { x, y } = stickVector(-40, 20);
+  expect(Math.hypot(x, y)).toBeCloseTo(1);
+  expect(y / x).toBeCloseTo(-0.5);
 });

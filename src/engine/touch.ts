@@ -1,20 +1,16 @@
 import type { Action, Input } from './input';
 
-const DEADZONE = 8;
-const RADIUS = 44;
+/** Distances in CSS px: ignored jitter, the drag that gives full speed, and how far the centre may lag. */
+const DEADZONE = 3;
+const FULL_SPEED = 18;
+const RADIUS = 26;
 
-/** Convert a stick offset in CSS px to 8-way movement. */
-export function stickActions(dx: number, dy: number): Action[] {
+/** Convert a drag into a direction at any angle: short drags creep, longer ones go flat out. */
+export function stickVector(dx: number, dy: number): { x: number; y: number } {
   const length = Math.hypot(dx, dy);
-  if (length < DEADZONE) return [];
-  // sin(22.5deg): splits the circle into eight equal sectors.
-  const threshold = length * 0.383;
-  const actions: Action[] = [];
-  if (dx < -threshold) actions.push('left');
-  if (dx > threshold) actions.push('right');
-  if (dy < -threshold) actions.push('up');
-  if (dy > threshold) actions.push('down');
-  return actions;
+  if (length < DEADZONE) return { x: 0, y: 0 };
+  const speed = Math.min(1, length / FULL_SPEED);
+  return { x: (dx / length) * speed, y: (dy / length) * speed };
 }
 
 export interface TouchView {
@@ -103,7 +99,7 @@ export class TouchControls {
       stick.x += dx * excess;
       stick.y += dy * excess;
     }
-    this.setDirection(stickActions(x - stick.x, y - stick.y));
+    this.input.stick = stickVector(x - stick.x, y - stick.y);
     this.ring.hidden = false;
     this.ring.style.transform = `translate(${stick.x}px, ${stick.y}px)`;
     this.knob.style.transform = `translate(${x - stick.x}px, ${y - stick.y}px)`;
@@ -112,11 +108,6 @@ export class TouchControls {
   private releaseStick(): void {
     this.stick = undefined;
     this.ring.hidden = true;
-    this.setDirection([]);
-  }
-
-  private setDirection(actions: Action[]): void {
-    for (const a of ['up', 'down', 'left', 'right'] as const) this.input.virtual.delete(a);
-    for (const a of actions) this.input.virtual.add(a);
+    this.input.stick = undefined;
   }
 }

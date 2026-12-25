@@ -5,6 +5,8 @@ export interface InputState {
   held(action: Action): boolean;
   /** True only on the first step after the button goes down. */
   pressed(action: Action): boolean;
+  /** Analogue direction from a touch stick, with length up to 1. Replaces the direction buttons. */
+  readonly stick?: { x: number; y: number };
 }
 
 const KEYS: Record<string, Action> = {
@@ -29,6 +31,7 @@ export class Input implements InputState {
   touch = false;
   /** Actions held by on-screen controls. */
   readonly virtual = new Set<Action>();
+  stick?: { x: number; y: number };
   private keys = new Set<string>();
   /** Key taps since the last step, so a tap shorter than one step still counts. */
   private tapped = new Set<Action>();
