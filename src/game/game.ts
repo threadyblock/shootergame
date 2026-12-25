@@ -4,11 +4,14 @@ import type { Input } from '../engine/input';
 import { ART, prepareArt, stamp, useGraphics } from './art';
 import { BOSSES } from './bosses';
 import { drawBackground } from './background';
+import { drawBoard, drawEntry } from './board';
 import { CHEER_SPOKEN } from './cheer';
-import { HERO_NAMES, isHero, type Hero } from './heroes';
+import { NameEntry } from './entry';
+import { type Hero, isBoss, isHero, nextHero } from './heroes';
 import { drawLogo, TITLE } from './logo';
 import { BURGERS } from './powerups';
 import { drawHero, drawText, drawWorld } from './render';
+import { newRun, Scores } from './scores';
 import { drawSelectScreen, heroAt } from './select';
 import { STAGES } from './stage';
 import { drawWinScreen } from './win';
@@ -21,8 +24,14 @@ const WIN_HOLD = 120;
 const SELECT_HOLD = 20;
 /** Steps the chosen hero celebrates before play starts. */
 const CHOSEN_HOLD = 45;
+/** Steps before the leaderboard can be dismissed. */
+const BOARD_HOLD = 45;
+/** The title takes turns with the leaderboard: steps for each round, and the step the leaderboard appears. */
+const TITLE_ROUND = 1080;
+const TITLE_BOARD_FROM = 660;
 const HIGH_SCORE_KEY = 'shootergame.highScore';
 const HERO_KEY = 'shootergame.hero';
+const BOSSES_KEY = 'shootergame.bossesUnlocked';
 
 function loadHighScore(): number {
   try {
@@ -32,10 +41,19 @@ function loadHighScore(): number {
   }
 }
 
+/** Beating the game unlocks the bosses as heroes on this device. */
+function loadBossesUnlocked(): boolean {
+  try {
+    return localStorage.getItem(BOSSES_KEY) === 'yes';
+  } catch {
+    return false;
+  }
+}
+
 function loadHero(): Hero {
   try {
     const saved = localStorage.getItem(HERO_KEY);
-    return isHero(saved) ? saved : 'pig';
+    return isHero(saved) && (!isBoss(saved) || loadBossesUnlocked()) ? saved : 'pig';
   } catch {
     return 'pig';
   }
@@ -49,13 +67,20 @@ function save(key: string, value: string): void {
   }
 }
 
-/** Title -> hero select -> playing <-> paused -> game over -> title. Beating the last boss shows the win screen, then play goes on. */
+/**
+ * Title -> hero select -> playing <-> paused -> game over -> title. Beating the last boss shows the win screen, then goes
+ * back to hero select, with the bosses unlocked, and play carries on with whoever is chosen.
+ * After either ending, a top 10 score leads to typing a name and then the leaderboard.
+ */
 export class Game {
-  screen: 'title' | 'select' | 'playing' | 'paused' | 'gameover' | 'won' = 'title';
+  screen: 'title' | 'select' | 'playing' | 'paused' | 'gameover' | 'won' | 'entry' | 'board' = 'title';
   world = new World(STAGES);
   /** Whether the title music has been set off. */
   private pumped = false;
   private hero = loadHero();
+  private bossesUnlocked = loadBossesUnlocked();
+  /** Whether the hero being chosen will carry on after a win, rather than start afresh. */
+  private replaying = false;
   /** When the select screen appeared, and when a hero was picked on it. */
   private selectingAt = 0;
   private chosenAt?: number;
@@ -63,6 +88,13 @@ export class Game {
   private tick = 0;
   /** When the game was last over or won. */
   private endedAt = 0;
+  readonly scores = new Scores();
+  private nameEntry = new NameEntry();
+  private run = newRun();
+  /** Where to go after the leaderboard. */
+  private next: 'title' | 'select' = 'title';
+  private titleAt = 0;
+  private boardAt = 0;
 
   constructor(private input: Input, private audio: Audio) {
     // Draw the fancier art while the title screen is up, a moment apart to keep it smooth.
@@ -93,9 +125,7 @@ export class Game {
             this.pumped = true;
             break;
           }
-          this.screen = 'select';
-          this.selectingAt = this.tick;
-          this.chosenAt = undefined;
+          this.openSelect(false);
         } else if (input.point) this.pumped = true; // A mouse click sets the music off too.
         break;
       case 'select':
@@ -105,14 +135,30 @@ export class Game {
         if (input.pressed('start')) this.screen = 'playing';
         break;
       case 'gameover':
-        if (input.pressed('start') && this.tick - this.endedAt > GAME_OVER_HOLD) this.screen = 'title';
+        if (input.pressed('start') && this.tick - this.endedAt > GAME_OVER_HOLD) this.finish('title');
         break;
       case 'won': {
         const age = this.tick - this.endedAt;
-        if (input.pressed('start') && age > WIN_HOLD) this.screen = 'playing';
+        if (input.pressed('start') && age > WIN_HOLD) this.finish('select');
         else if (age % 90 === 60) this.audio.play(age % 360 === 330 ? 'blast' : 'toot');
         break;
       }
+      case 'entry': {
+        // For gamepads, and for Enter when the box isn't selected. Stray taps don't count.
+        if (input.pressed('start') && !input.point) this.nameEntry.submit();
+        const name = this.nameEntry.take();
+        if (name) {
+          this.scores.submit(name, this.world.score, this.run);
+          this.audio.play('power');
+          this.audio.play('blast');
+          this.screen = 'board';
+          this.boardAt = this.tick;
+        } else if (name === '') this.leave();
+        break;
+      }
+      case 'board':
+        if (input.pressed('start') && this.tick - this.boardAt > BOARD_HOLD && this.scores.state !== 'saving') this.leave();
+        break;
       case 'playing': {
         if (input.pressed('start')) {
           this.screen = 'paused';
@@ -136,10 +182,44 @@ export class Game {
           save(HIGH_SCORE_KEY, String(this.highScore));
           this.endedAt = this.tick;
           this.screen = won ? 'won' : 'gameover';
+          if (won) {
+            this.bossesUnlocked = true;
+            save(BOSSES_KEY, 'yes');
+          }
         }
         break;
       }
     }
+  }
+
+  /** Move on from an ending, by way of the leaderboard if the score has earned a place. */
+  private finish(next: 'title' | 'select'): void {
+    this.next = next;
+    if (!this.scores.earned(this.world.score, this.run)) {
+      this.leave();
+      return;
+    }
+    this.screen = 'entry';
+    this.nameEntry.open(this.scores.lastName);
+  }
+
+  private leave(): void {
+    if (this.next === 'select') {
+      this.openSelect(true);
+      return;
+    }
+    this.screen = 'title';
+    this.titleAt = this.tick;
+    this.scores.refresh();
+  }
+
+  private openSelect(replaying: boolean): void {
+    this.screen = 'select';
+    this.selectingAt = this.tick;
+    this.chosenAt = undefined;
+    this.replaying = replaying;
+    // Point winners straight at their prize.
+    if (replaying && !isBoss(this.hero)) this.hero = 'sarah';
   }
 
   /** Arrows and Enter, or a tap or click on a card. */
@@ -147,21 +227,28 @@ export class Game {
     const { input } = this;
     if (this.chosenAt !== undefined) {
       if (this.tick - this.chosenAt < CHOSEN_HOLD) return;
+      this.screen = 'playing';
+      if (this.replaying) {
+        this.world.hero = this.hero;
+        return;
+      }
       this.world = new World(STAGES);
       this.world.hero = this.hero;
+      this.run = newRun();
       // While developing, ?level=2 in the address starts there (4 is the final boss).
       if (import.meta.env.DEV) this.world.stageIndex = (Number(new URLSearchParams(location.search).get('level')) || 1) - 1;
-      this.screen = 'playing';
       return;
     }
     if (this.tick - this.selectingAt < SELECT_HOLD) return;
-    const turn = Number(input.pressed('right')) - Number(input.pressed('left'));
-    if (turn) {
-      this.hero = HERO_NAMES[(HERO_NAMES.indexOf(this.hero) + turn + HERO_NAMES.length) % HERO_NAMES.length];
+    const across = Number(input.pressed('right')) - Number(input.pressed('left'));
+    const down = Number(input.pressed('down')) - Number(input.pressed('up'));
+    const next = nextHero(this.hero, across, down, this.bossesUnlocked);
+    if (next !== this.hero) {
+      this.hero = next;
       this.audio.play('token');
     }
     const tapped = input.point && heroAt(input.point);
-    if (tapped) this.hero = tapped;
+    if (tapped && (!isBoss(tapped) || this.bossesUnlocked)) this.hero = tapped;
     // A tap also counts as Start, but it should only choose if it lands on a card.
     else if (input.point || !(input.pressed('start') || input.pressed('fire'))) return;
     this.chosenAt = this.tick;
@@ -175,7 +262,13 @@ export class Game {
       drawText(ctx, text, UI_WIDTH / 2, y, color, size, 'center');
 
     const { touch } = this.input;
+    const { scores } = this;
     if (this.screen === 'title') {
+      const start = this.pumped || this.audio.muted ? (touch ? 'TAP TO START' : 'PRESS ENTER') : `${touch ? 'TAP' : 'PRESS ENTER'} TO DROP THE BEAT!`;
+      if (scores.entries.length && (this.tick - this.titleAt) % TITLE_ROUND >= TITLE_BOARD_FROM) {
+        drawBoard(ctx, this.tick, scores, this.hero, false, start);
+        return;
+      }
       useGraphics(1);
       drawBackground(ctx, this.tick, 'sunset');
       const [names, event, year] = TITLE;
@@ -192,7 +285,7 @@ export class Game {
       ctx.restore();
       drawHero(ctx, this.hero, 76, 90 + bob, this.tick, 1.5);
       stamp(ctx, ART.burgers[BURGERS.length - 1], UI_WIDTH - 76, 90 - bob, 1.9, Math.sin(this.tick * 0.03) * 0.2);
-      if (this.tick % 60 < 40) line(this.pumped || this.audio.muted ? (touch ? 'TAP TO START' : 'PRESS ENTER') : `${touch ? 'TAP' : 'PRESS ENTER'} TO DROP THE BEAT!`, 122, '#ffffff', 10);
+      if (this.tick % 60 < 40) line(start, 122, '#ffffff', 10);
       const help = touch
         ? ['DRAG ANYWHERE TO MOVE', 'BURGERS THROW THEMSELVES', 'TAP THE ROUND BUTTON TO POWER UP']
         : ['MOVE  ARROWS / WASD', 'THROW  SPACE / Z     POWER UP  X / SHIFT', 'PAUSE  P / ENTER    MUTE  M'];
@@ -201,12 +294,29 @@ export class Game {
       return;
     }
     if (this.screen === 'select') {
-      drawSelectScreen(ctx, this.tick, this.hero, touch, this.audio.beat, this.chosenAt === undefined ? undefined : this.tick - this.chosenAt);
+      drawSelectScreen(ctx, this.tick, {
+        selected: this.hero,
+        bossesUnlocked: this.bossesUnlocked,
+        replaying: this.replaying,
+        touch,
+        beat: this.audio.beat,
+        chosenFor: this.chosenAt === undefined ? undefined : this.tick - this.chosenAt,
+      });
       return;
     }
+    if (this.screen === 'entry') {
+      drawEntry(ctx, this.tick, this.world.score, this.world.hero);
+      return;
+    }
+    if (this.screen === 'board') {
+      const onward = this.next === 'title' ? 'TO CONTINUE' : 'TO PLAY AS A BOSS!';
+      drawBoard(ctx, this.tick, scores, this.world.hero, true, `${touch ? 'TAP' : 'PRESS ENTER'} ${onward}`);
+      return;
+    }
+    const earned = (this.screen === 'won' || this.screen === 'gameover') && scores.earned(this.world.score, this.run);
     if (this.screen === 'won') {
       const age = this.tick - this.endedAt;
-      const prompt = `${touch ? 'TAP' : 'PRESS ENTER'} FOR LEVEL ${this.world.level}`;
+      const prompt = `${touch ? 'TAP' : 'PRESS ENTER'} ${earned ? 'TO ADD YOUR NAME' : 'TO PLAY AS A BOSS!'}`;
       drawWinScreen(ctx, age, this.world.score, this.world.hero, age > WIN_HOLD ? prompt : undefined);
       return;
     }
@@ -219,7 +329,8 @@ export class Game {
       if (touch) line('TAP TO RESUME', UI_HEIGHT / 2 + 18, '#ffe07a', 10);
     } else {
       line('GAME OVER', UI_HEIGHT / 2 - 10, '#ff4d5e', 20);
-      line(touch ? 'TAP TO CONTINUE' : 'PRESS ENTER', UI_HEIGHT / 2 + 14, '#ffe07a', 10);
+      if (earned) line('NEW HIGH SCORE!', UI_HEIGHT / 2 + 12, '#6ff2d6', 12);
+      line(earned ? `${touch ? 'TAP' : 'PRESS ENTER'} TO ADD YOUR NAME` : touch ? 'TAP TO CONTINUE' : 'PRESS ENTER', UI_HEIGHT / 2 + (earned ? 30 : 14), '#ffe07a', 10);
     }
   }
 }

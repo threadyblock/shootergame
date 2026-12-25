@@ -14,6 +14,8 @@ const GLYPHS: Record<string, Glyph> = {
   C: { width: 7, strokes: [[[7, 0], [2, 0], [0, 2], [0, 8], [2, 10], [7, 10]]] },
   E: { width: 7, strokes: [[[7, 0], [0, 0], [0, 10], [7, 10]], [[0, 5], [6, 5]]] },
   F: { width: 7, strokes: [[[7, 0], [0, 0], [0, 10]], [[0, 5], [6, 5]]] },
+  G: { width: 7.5, strokes: [[[7, 0], [2, 0], [0, 2], [0, 8], [2, 10], [7.5, 10], [7.5, 5.5], [4.5, 5.5]]] },
+  H: { width: 7.5, strokes: [[[0, 0], [0, 10]], [[7.5, 0], [7.5, 10]], [[0, 5], [7.5, 5]]] },
   I: { width: 0, strokes: [[[0, 0], [0, 10]]] },
   J: { width: 6, strokes: [[[6, 0], [6, 8], [4, 10], [2, 10], [0, 8], [0, 7]]] },
   K: { width: 7, strokes: [[[0, 0], [0, 10]], [[7, 0], [1.4, 5], [7, 10]]] },
@@ -31,6 +33,7 @@ const GLYPHS: Record<string, Glyph> = {
   W: { width: 11, strokes: [[[0, 0], [2.4, 10], [3.6, 10], [5.5, 2.5], [7.4, 10], [8.6, 10], [11, 0]]] },
   Y: { width: 8, strokes: [[[0, 0], [4, 5], [8, 0]], [[4, 5], [4, 10]]] },
   '0': { width: 7.5, strokes: [ZERO] },
+  '1': { width: 2, strokes: [[[0, 1], [2, 0], [2, 10]]] },
   '2': { width: 7, strokes: [[[0, 0], [5, 0], [7, 1.5], [7, 3.5], [5, 5], [2, 5], [0, 6.5], [0, 10], [7, 10]]] },
   ',': { width: 0, strokes: [[[0, 10], [-0.8, 12]]] },
   '!': { width: 0, strokes: [[[0, 0], [0, 5.4]], [[0, 10], [0, 10.01]]] },
@@ -78,4 +81,6 @@ export function drawLogo(
 }
 
 export const WIN_TITLE = 'You win!!!';
+export const BOARD_TITLE = 'Top 10 Farters';
+export const ENTRY_TITLE = 'New high score!';
 export const TITLE = ['Jackie, Penelope, Evelyn', 'Fart Fest', '2000!!!'] as const;

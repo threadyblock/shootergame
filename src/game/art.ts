@@ -645,10 +645,32 @@ const puff: Drawing = (c) => {
   oval(c, '#e2ffa0', -2.4, -4, 1.6, 1, false, -0.4);
 };
 
-const flyer = (draw: (wing: Wing) => Drawing) => ({ up: sprite(42, 36, draw('up')), down: sprite(42, 36, draw('down')) });
+/** How far to shrink each boss to hero size, and how far down to move it first. */
+const MINI: Record<BossName, [scale: number, down: number]> = {
+  sarah: [0.43, 5], richard: [0.38, 8], kelly: [0.36, 3], boba: [0.33, 10],
+};
+
+/** A boss as a hero: small, facing the other way, and with wings. */
+const miniBoss = (name: BossName) => (wing: Wing): Drawing => (c) => {
+  const [scale, down] = MINI[name];
+  c.save();
+  c.scale(-scale, scale);
+  c.translate(0, down);
+  paintBoss(c, name, {
+    mouth: 9, teeth: [-15, -4, 7].map((x) => ({ x, alive: true })), hurt: 0, age: 0, talking: false, mini: true,
+  });
+  c.restore();
+  c.translate(-10.5, 2);
+  flapping(c, wing, '#ffffff');
+};
+
+const flyer = (draw: (wing: Wing) => Drawing, width = 42) => ({ up: sprite(width, 36, draw('up')), down: sprite(width, 36, draw('down')) });
 
 const drawArt = () => ({
-  heroes: { pig: flyer(pig), cow: flyer(cow), chicken: flyer(chicken) } satisfies Record<Hero, unknown>,
+  heroes: {
+    pig: flyer(pig), cow: flyer(cow), chicken: flyer(chicken),
+    sarah: flyer(miniBoss('sarah'), 60), richard: flyer(miniBoss('richard'), 60), kelly: flyer(miniBoss('kelly'), 60), boba: flyer(miniBoss('boba'), 60),
+  } satisfies Record<Hero, unknown>,
   burgers: BURGERS.map((_, level) => sprite(20, 24, burger(level))),
   fry: sprite(14, 5, fry),
   ring: sprite(12, 12, ring),
@@ -709,6 +731,24 @@ export function stamp(c: Ctx, { image, width, height }: Sprite, x: number, y: nu
   c.restore();
 }
 
+const silhouettes = new WeakMap<Sprite, Sprite>();
+/** A sprite as a dark, mysterious shape. */
+export function silhouette(from: Sprite): Sprite {
+  let dark = silhouettes.get(from);
+  if (!dark) {
+    const image = document.createElement('canvas');
+    image.width = from.image.width;
+    image.height = from.image.height;
+    const c = image.getContext('2d')!;
+    c.drawImage(from.image, 0, 0);
+    c.globalCompositeOperation = 'source-in';
+    c.fillStyle = '#1a0730';
+    c.fillRect(0, 0, image.width, image.height);
+    silhouettes.set(from, (dark = { ...from, image }));
+  }
+  return dark;
+}
+
 /** The emoji's three-tier swirl, shared by the boss and what she throws. */
 function swirl(c: Ctx, fill: string, shine: string): void {
   shape(c, fill, () => {
@@ -738,6 +778,8 @@ export interface BossPose {
   hurt: number;
   age: number;
   talking: boolean;
+  /** Drawn at hero size, so with bolder outlines and nothing drifting off it. */
+  mini?: true;
 }
 
 /** Draw a boss. Their teeth and tongue are the targets. */
@@ -765,7 +807,7 @@ const bossLayer = document.createElement('canvas').getContext('2d')!;
 
 function paintBoss(c: Ctx, name: BossName, pose: BossPose): void {
   c.save();
-  c.lineWidth = 1.5;
+  c.lineWidth = pose.mini ? 2.5 : 1.5;
   c.lineJoin = c.lineCap = 'round';
   c.strokeStyle = INK;
   if (name === 'sarah') auntieSarah(c, pose);
@@ -806,9 +848,9 @@ function bossMouth(c: Ctx, { mouth, teeth, hurt, age, talking }: BossPose): void
   }
 }
 
-function auntieSarah(c: Ctx, { hurt, age }: BossPose): void {
+function auntieSarah(c: Ctx, { hurt, age, mini }: BossPose): void {
   // Wafting stink lines.
-  for (const x of [-30, 31]) {
+  for (const x of mini ? [] : [-30, 31]) {
     line(c, 'rgba(190, 240, 90, 0.85)', 2, () => {
       for (let i = 0; i <= 10; i++) c.lineTo(x + Math.sin(i * 0.9 + age * 0.06) * 3, -14 - i * 2.4);
     });
@@ -936,9 +978,9 @@ function auntieKelly(c: Ctx, { hurt, age }: BossPose): void {
 }
 
 /** A giant bubble tea, full of bottoms, with a bendy straw that never stops tooting. */
-function bubbleTea(c: Ctx, { hurt, age }: BossPose): void {
+function bubbleTea(c: Ctx, { hurt, age, mini }: BossPose): void {
   // Farts puffing out of the straw.
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < (mini ? 0 : 4); i++) {
     const t = ((age + i * 15) % 60) / 60;
     c.save();
     c.globalAlpha *= 0.8 * (1 - t);

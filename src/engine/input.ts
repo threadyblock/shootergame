@@ -44,6 +44,7 @@ export class Input implements InputState {
 
   constructor(target: Window) {
     target.addEventListener('keydown', (e) => {
+      if (e.target instanceof HTMLInputElement) return; // Typing a name.
       const action = KEYS[e.code];
       if (!action || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault();

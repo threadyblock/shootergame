@@ -34,7 +34,9 @@ npm run build    # type-check and build to dist/
 - The shield absorbs five hits, but not terrain.
 - You start with five pigs. Losing one costs a topping, a piglet and any shield, and returns you to the last checkpoint, or straight back into the fight if a boss is on screen.
 - Level 1 is a sunset full of grumpy fruit and vegetables, with Auntie Sarah, a giant poop, as the boss. Level 2 is a blue and green lagoon full of butterflies, ruled by Uncle Richard, a wedge of moldy cheese. Level 3 is a purple twilight full of Chinese food, with Auntie Kelly, a grumpy bottom with a blonde ponytail. Beat her and you face the last boss, a giant bubble tea full of bottom-shaped boba, in a single big fight. Then comes the win screen, and the levels repeat, harder.
+- Beating the game unlocks the four bosses as heroes on that device. Winners go back to the hero screen to pick one, then carry on with their score. Until then they show as mystery shadows.
 - Once a boss has introduced itself, throw burgers into its mouth to knock out the teeth, then hit the tongue. The meter at the top shows how much fight it has left. You fight each level's boss three times, and the meter shows which fight you're on. It turns up every 4,000 points, or a third of the way further through the level if that comes first. The first two fights are short and earn a bonus pig; winning the third, bigger one ends the level.
+- The top 10 scores are shared by everyone who plays. If you make the list, you can enter a name of up to 10 characters after a game over or after beating the last boss.
 
 ## Code layout
 
@@ -44,6 +46,9 @@ npm run build    # type-check and build to dist/
 | `src/config.ts` | Resolution, scroll speed, lives |
 | `src/engine/` | Fixed-timestep loop, keyboard/gamepad/touch input, screen layout, synthesised sound effects and music (`song.ts` has the tunes: techno for the menus, one for each level, and a spooky one for boss fights; `orchestra.ts` and `rave.ts` play them) |
 | `src/game/game.ts` | Title, playing, paused and game-over screens |
+| `src/game/leaderboard.ts` | The top 10's rules, shared by the game and the server |
+| `src/game/scores.ts`, `entry.ts`, `board.ts` | Sending and fetching scores, typing a name, and drawing the top 10 |
+| `netlify/` | The leaderboard's server: a Netlify function that keeps the scores in Netlify Blobs. `npm run dev` uses a temporary practice board instead |
 | `src/game/win.ts` | The party for beating the last boss |
 | `src/game/world.ts` | The simulation: player, enemies, boss, collisions |
 | `src/game/stage.ts` | Level data: terrain, enemy waves, checkpoints |

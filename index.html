@@ -30,6 +30,22 @@
       #power:active, #pause:active, #mute:active { filter: brightness(1.4); }
       #pause { width: 44px; height: 44px; right: max(8px, env(safe-area-inset-right)); top: max(36px, env(safe-area-inset-top)); }
       #mute { width: 44px; height: 44px; right: max(8px, env(safe-area-inset-right)); top: calc(max(36px, env(safe-area-inset-top)) + 52px); font-size: 18px; }
+      #entry {
+        position: fixed; top: var(--entry-top); left: var(--entry-left); transform: translateX(-50%);
+        display: grid; grid-template-columns: 1fr auto; gap: 8px; width: min(320px, 90vw); box-sizing: border-box;
+        padding: 10px; border-radius: 12px; background: rgba(36, 10, 63, 0.85); border: 2px solid #ff5fc4;
+        font: bold 12px ui-monospace, Menlo, Consolas, monospace; color: #ffe07a; touch-action: manipulation;
+      }
+      #entry label, #entry-hint { grid-column: 1 / -1; margin: 0; text-align: center; }
+      #entry input, #entry button { font: inherit; border-radius: 8px; border: 2px solid #ffe07a; box-sizing: border-box; height: 44px; }
+      /* At least 16px, or iPhones zoom in. Text has to be selectable for iPhones to allow typing. */
+      #entry input {
+        min-width: 0; font-size: 22px; text-align: center; text-transform: uppercase; color: #fff; background: #3b1233;
+        user-select: text; -webkit-user-select: text;
+      }
+      #entry input::placeholder { color: rgba(255, 255, 255, 0.4); }
+      #entry button { padding: 0 16px; font-size: 16px; color: #05060f; background: #ffb02e; }
+      #entry #entry-skip { grid-column: 1 / -1; height: 32px; font-size: 12px; color: #ffd6f2; background: none; border: 0; }
       #mute.off { opacity: 0.55; text-decoration: line-through; }
     </style>
   </head>
@@ -40,6 +56,13 @@
       <div id="mute" role="button" aria-label="Sound on or off">♪</div>
       <div id="power" role="button" aria-label="Activate power-up">POWER</div>
     </div>
+    <form id="entry" hidden autocomplete="off">
+      <label for="entry-name">YOU MADE THE TOP 10! WHO ARE YOU?</label>
+      <input id="entry-name" type="text" maxlength="10" placeholder="NAME" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" />
+      <button type="submit">SAVE</button>
+      <p id="entry-hint" aria-live="polite"></p>
+      <button id="entry-skip" type="button">NO THANKS</button>
+    </form>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -34,6 +34,9 @@ function resize(): void {
   canvas.style.top = `${place.y}px`;
   canvas.style.width = `${place.width}px`;
   canvas.style.height = `${place.height}px`;
+  // The box for typing a name sits over the game.
+  document.body.style.setProperty('--entry-top', `${place.y + place.height * 0.27}px`);
+  document.body.style.setProperty('--entry-left', `${place.x + place.width / 2}px`);
   canvas.width = Math.round(UI_WIDTH * scale);
   canvas.height = Math.round(UI_HEIGHT * scale);
   ctx.setTransform(canvas.width / UI_WIDTH, 0, 0, canvas.height / UI_HEIGHT, 0, 0);
