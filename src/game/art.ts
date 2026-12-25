@@ -1,3 +1,4 @@
+import { inflate, shadeRound, withShadow } from './light';
 import { BURGERS } from './powerups';
 import type { BossName } from './bosses';
 import { BUTTERFLIES, type Butterfly, type Look } from './cast';
@@ -8,8 +9,15 @@ type Drawing = (c: Ctx) => void;
 type Point = [number, number];
 export interface Sprite { image: HTMLCanvasElement; width: number; height: number }
 
+/** How fancy the art looks: 1 is flat cartoon, 2 is softly shaded, 3 is glossy and 3D. */
+export type Graphics = 1 | 2 | 3;
+/** The style shapes are being drawn in right now. */
+let style: Graphics = 1;
+
 /** Pixels per game unit in the cached images. */
 const DETAIL = 6;
+/** Room for a shadow around each image, in game units. */
+const SHADOW_ROOM = 4;
 const INK = '#3b1233';
 const BROWN = '#8a5230';
 const BROWN_SHINE = '#b87b4e';
@@ -26,26 +34,69 @@ function sprite(width: number, height: number, draw: Drawing): Sprite {
   c.lineJoin = c.lineCap = 'round';
   c.strokeStyle = INK;
   draw(c);
-  return { image, width, height };
+  if (style === 1) return { image, width, height };
+  if (style === 2) inflate(image, DETAIL * 2, 1.1, 0.06);
+  else inflate(image, Math.round(DETAIL * 1.6), 2.3, 0.75);
+  return {
+    image: withShadow(image, SHADOW_ROOM * DETAIL), width: width + SHADOW_ROOM * 2, height: height + SHADOW_ROOM * 2,
+  };
 }
 
-function shape(c: Ctx, fill: string, path: () => void, outline = true): void {
+/** A darker version of a "#rrggbb" colour. */
+function darker(color: string): string {
+  const channels = [1, 3, 5].map((i) => Math.round(parseInt(color.slice(i, i + 2), 16) * 0.55));
+  return `rgb(${channels.join(', ')})`;
+}
+
+/** `size` is roughly the shape's smaller radius, so that 3D edges suit it. */
+function shape(c: Ctx, fill: string, path: () => void, outline = true, size?: number): void {
   c.beginPath();
   path();
   c.fillStyle = fill;
   c.fill();
-  if (outline) c.stroke();
+  if (!outline) return;
+  if (style < 3 || !fill.startsWith('#')) {
+    c.stroke();
+    return;
+  }
+  // In 3D, round off the edges with light on one side and shade on the other, instead of an ink line.
+  const edge = size === undefined ? c.lineWidth * 1.6 : Math.min(size * 0.3, 4);
+  c.save();
+  c.clip();
+  for (const [side, color] of [[-1, 'rgba(70, 0, 70, 0.2)'], [1, 'rgba(255, 255, 255, 0.3)']] as const) {
+    c.save();
+    c.translate(side * edge * 0.5, side * edge * 0.6);
+    c.beginPath();
+    path();
+    c.restore();
+    c.strokeStyle = color;
+    // Overlay brightens without washing the colour out.
+    c.globalCompositeOperation = side === 1 ? 'overlay' : 'multiply';
+    for (const width of [0.8, 1.6, 2.4]) {
+      c.lineWidth = edge * width;
+      c.stroke();
+    }
+  }
+  c.restore();
+  c.save();
+  c.strokeStyle = darker(fill);
+  c.lineWidth *= 0.6;
+  c.beginPath();
+  path();
+  c.stroke();
+  c.restore();
 }
 
 function oval(c: Ctx, fill: string, x: number, y: number, rx: number, ry = rx, outline = true, tilt = 0): void {
-  shape(c, fill, () => c.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2), outline);
+  shape(c, fill, () => c.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2), outline, Math.min(rx, ry));
 }
 
 function polygon(c: Ctx, fill: string, points: [number, number][], outline = true): void {
+  const spread = (axis: 0 | 1) => Math.max(...points.map((p) => p[axis])) - Math.min(...points.map((p) => p[axis]));
   shape(c, fill, () => {
     points.forEach(([x, y]) => c.lineTo(x, y));
     c.closePath();
-  }, outline);
+  }, outline, Math.min(spread(0), spread(1)) / 2);
 }
 
 function line(c: Ctx, color: string, width: number, path: () => void): void {
@@ -517,7 +568,7 @@ const puff: Drawing = (c) => {
   oval(c, '#e2ffa0', -2.4, -4, 1.6, 1, false, -0.4);
 };
 
-export const ART = {
+const drawArt = () => ({
   pig: { up: sprite(42, 36, pig('up')), down: sprite(42, 36, pig('down')) },
   burgers: BURGERS.map((_, level) => sprite(20, 24, burger(level))),
   fry: sprite(14, 5, fry),
@@ -541,7 +592,33 @@ export const ART = {
   ) as Record<Butterfly, Sprite>,
   butterflyBody: sprite(14, 26, butterflyBody),
   daisy: sprite(22, 18, daisy),
-};
+});
+
+function inStyle<T>(graphics: Graphics, draw: () => T): T {
+  style = graphics;
+  try {
+    return draw();
+  } finally {
+    style = 1;
+  }
+}
+
+const artCache = new Map<Graphics, ReturnType<typeof drawArt>>();
+/** Draw a style's images ahead of time, so switching to it doesn't pause the game. */
+export function prepareArt(graphics: Graphics): ReturnType<typeof drawArt> {
+  let art = artCache.get(graphics);
+  if (!art) artCache.set(graphics, (art = inStyle(graphics, drawArt)));
+  return art;
+}
+
+/** The images for the style in use. */
+export let ART = prepareArt(1);
+let graphicsInUse: Graphics = 1;
+
+export function useGraphics(graphics: Graphics): void {
+  graphicsInUse = graphics;
+  ART = prepareArt(graphics);
+}
 
 /** Draw a sprite centred on a point. `squeeze` narrows it, for flapping wings. */
 export function stamp(c: Ctx, { image, width, height }: Sprite, x: number, y: number, scale = 1, angle = 0, squeeze = 1): void {
@@ -586,6 +663,28 @@ export interface BossPose {
 
 /** Draw a boss. Their teeth and tongue are the targets. */
 export function drawBoss(c: Ctx, name: BossName, pose: BossPose): void {
+  if (graphicsInUse === 1) {
+    paintBoss(c, name, pose);
+    return;
+  }
+  // Paint on a separate layer first, so the light falls only on the boss.
+  const { a, b } = c.getTransform();
+  const scale = Math.hypot(a, b);
+  const pixels = Math.ceil(LAYER_SIZE * scale);
+  if (bossLayer.canvas.width !== pixels) bossLayer.canvas.width = bossLayer.canvas.height = pixels;
+  bossLayer.setTransform(1, 0, 0, 1, 0, 0);
+  bossLayer.clearRect(0, 0, pixels, pixels);
+  bossLayer.setTransform(scale, 0, 0, scale, pixels / 2, pixels / 2);
+  inStyle(graphicsInUse, () => paintBoss(bossLayer, name, pose));
+  bossLayer.setTransform(scale, 0, 0, scale, 0, 0);
+  shadeRound(bossLayer, LAYER_SIZE, graphicsInUse === 3 ? 1 : 0.7);
+  c.drawImage(bossLayer.canvas, -LAYER_SIZE / 2, -LAYER_SIZE / 2, LAYER_SIZE, LAYER_SIZE);
+}
+
+const LAYER_SIZE = 140;
+const bossLayer = document.createElement('canvas').getContext('2d')!;
+
+function paintBoss(c: Ctx, name: BossName, pose: BossPose): void {
   c.save();
   c.lineWidth = 1.5;
   c.lineJoin = c.lineCap = 'round';

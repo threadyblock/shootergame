@@ -229,7 +229,7 @@ test('the boss health meter runs from full down to empty', () => {
   const readings: number[][] = [];
   for (let i = 0; i < 15000 && world.loop === 0; i++) {
     world.invulnerable = 10;
-    if (world.boss) {
+    if (world.boss && world.boss.defeated === undefined) {
       world.player.y = world.boss.y;
       (readings[world.boss.fight - 1] ??= []).push(bossHealth(world.boss));
     }
@@ -312,4 +312,41 @@ test('the finale is titled as the final boss, not as a level', () => {
   const world = new World(STAGES.slice(-1), calm);
   expect(world.stageTitle).toBe('FINAL BOSS');
   expect(new World(STAGES, calm).stageTitle).toBe('LEVEL 1');
+});
+
+test('a beaten boss swells up and pops before play goes on', () => {
+  const world = new World([{ ...EMPTY, length: 1 }], calm);
+  world.loadout.burger = 3;
+  let popping = 0;
+  for (let i = 0; i < 6000 && world.lives === START_LIVES; i++) {
+    if (world.boss) world.player.y = world.boss.y;
+    if (world.boss?.defeated !== undefined) {
+      popping++;
+      expect(bossHealth(world.boss)).toBe(0);
+      expect(world.bullets).toHaveLength(0);
+    }
+    world.invulnerable = 10;
+    world.step(hold('fire'));
+  }
+  expect(popping).toBeGreaterThan(60);
+  expect(popping).toBeLessThan(120);
+  expect(world.lives).toBe(START_LIVES + 1);
+});
+
+test('the graphics get fancier each level and stay that way', () => {
+  const short = STAGES.map((stage) => ({ ...stage, length: 1, terrain: EMPTY.terrain, spawns: [] }));
+  const world = new World(short, calm);
+  const seen = [world.graphics];
+  let upgrades = 0;
+  for (let i = 0; i < 60000 && world.loop === 0; i++) {
+    world.invulnerable = 10;
+    if (world.boss) world.player.y = world.boss.y;
+    world.step(hold('fire'));
+    if (world.graphics !== seen.at(-1)) {
+      seen.push(world.graphics);
+      if (world.upgrading > 0) upgrades++;
+    }
+  }
+  expect(seen).toEqual([1, 2, 3]);
+  expect(upgrades).toBe(2);
 });

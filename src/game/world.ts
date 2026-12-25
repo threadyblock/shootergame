@@ -48,6 +48,11 @@ const BOSS_CORE_X = 12;
 export const BOSS_CHANNEL = 9;
 /** Steps after the boss appears between which it introduces itself. It fights once finished. */
 const TALK_FROM = 75;
+/** Steps a beaten boss takes to swell up and pop. */
+const POP_AFTER = { visit: 75, final: 130 };
+const PARTY_COLORS = ['#ff5fc4', '#ffe81f', '#6ff2d6', '#ff8a1f', '#b06bff', '#7cf06a', '#ffffff'];
+export const UPGRADE_STEPS = 100;
+export const FLASH_STEPS = 14;
 /** Where the finale's straw ends, relative to the boss, and the angles it sprays at, below straight ahead. */
 const STRAW = { x: -20, y: -58 };
 const SPRAY_ANGLES = [-0.1, 0.2, 0.5, 0.8, 1.1];
@@ -60,6 +65,11 @@ function talkUntil(boss: Boss): number {
 /** How much fight a boss has left, teeth included, from 1 down to 0. */
 export function bossHealth({ hp, plates, maxHealth }: Boss): number {
   return plates.reduce((sum, plate) => sum + Math.max(0, plate), Math.max(0, hp)) / maxHealth;
+}
+
+/** How far through swelling up a beaten boss is, from 0 to 1. */
+export function popProgress({ defeated = 0, final }: Boss): number {
+  return defeated / POP_AFTER[final ? 'final' : 'visit'];
 }
 
 export function isBossTalking(boss: Boss): boolean {
@@ -89,6 +99,10 @@ export class World {
   lives = START_LIVES;
   /** Steps left to show the level number for. */
   announcing = ANNOUNCE_STEPS;
+  /** Steps left of the sweep that upgrades the graphics. */
+  upgrading = 0;
+  /** Steps left of the flash as a boss pops. */
+  flash = 0;
   /** Times all the stages have been cleared; raises enemy fire rate and bullet speed. */
   loop = 0;
   invulnerable = INVULNERABLE_STEPS;
@@ -104,7 +118,7 @@ export class World {
   private nextFightScore = FIGHT_EVERY;
   /** Boss fights won so far in this level. */
   private fightsWon = 0;
-  private stageIndex = 0;
+  stageIndex = 0;
   private nextSpawn = 0;
   /** Thumb movement the pig hasn't caught up with yet. */
   private owed = { x: 0, y: 0 };
@@ -127,6 +141,12 @@ export class World {
     return this.loop * levels + Math.min(this.stageIndex + 1, levels);
   }
 
+  /** Art style: it gets fancier every level, and stays at its best from then on. */
+  get graphics(): 1 | 2 | 3 {
+    if (this.loop > 0 || this.stageIndex > 1) return 3;
+    return this.stageIndex === 1 ? 2 : 1;
+  }
+
   /** What to call the current stage on screen. */
   get stageTitle(): string {
     return this.stage.finale ? 'FINAL BOSS' : `LEVEL ${this.level}`;
@@ -144,6 +164,8 @@ export class World {
     if (this.gameOver) return;
     this.tick++;
     if (this.announcing > 0) this.announcing--;
+    if (this.upgrading > 0) this.upgrading--;
+    if (this.flash > 0) this.flash--;
     if (this.respawning > 0) {
       if (--this.respawning === 0) this.respawn();
     } else {
@@ -476,6 +498,10 @@ export class World {
     const b = this.boss;
     if (!b) return;
     b.age++;
+    if (b.defeated !== undefined) {
+      this.popBoss(b, ++b.defeated);
+      return;
+    }
     if (b.age === TALK_FROM) this.sounds.push('taunt');
     const restX = WIDTH - 56;
     if (b.x > restX) {
@@ -508,6 +534,7 @@ export class World {
 
   /** The body absorbs everything except shots into the mouth, and a boss can't be hurt while introducing itself. */
   private hitBoss(b: Boss, shot: Shot): void {
+    if (b.defeated !== undefined) return;
     const front = shot.x + shot.hw;
     if (b.age >= talkUntil(b) && Math.abs(shot.y - b.y) <= BOSS_CHANNEL) {
       const plate = b.plates.findIndex((hp) => hp > 0);
@@ -523,26 +550,46 @@ export class World {
   }
 
   private defeatBoss(b: Boss): void {
-    for (let i = 0; i < 5; i++) {
-      this.explode(b.x + (this.random() - 0.5) * 60, b.y + (this.random() - 0.5) * 50, 25, BOSSES[b.name].splat);
-    }
+    b.defeated = 0;
+    this.bullets = [];
+    this.enemies = [];
+    this.invulnerable = POP_AFTER.final + INVULNERABLE_STEPS;
     this.addScore(this.bossRules(b.final).score);
-    this.nextFightScore = this.score + FIGHT_EVERY;
+    this.sounds.push('blast', 'explode');
+  }
+
+  /** Small bangs all over a beaten boss, then a huge one. */
+  private popBoss(b: Boss, age: number): void {
+    const color = () => PARTY_COLORS[Math.floor(this.random() * PARTY_COLORS.length)];
+    if (age % 6 === 0) this.explode(b.x + (this.random() - 0.5) * 70, b.y + (this.random() - 0.5) * 70, 9, color());
+    if (age % 20 === 0) this.sounds.push(age % 40 ? 'toot' : 'explode');
+    if (popProgress(b) < 1) return;
+    this.flash = FLASH_STEPS;
+    for (const party of PARTY_COLORS) this.explode(b.x, b.y, b.final ? 26 : 12, party, 3.2);
+    this.explode(b.x, b.y, 40, BOSSES[b.name].splat, 2);
     this.sounds.push('clear', 'blast');
-    if (b.final) {
-      this.fightsWon = 0;
-      this.stageIndex = (this.stageIndex + 1) % this.stages.length;
-      if (this.stageIndex === 0) this.loop++;
-      this.announcing = ANNOUNCE_STEPS;
-      this.startFrom(0);
-    } else {
+    this.nextFightScore = this.score + FIGHT_EVERY;
+    if (b.final) this.nextStage();
+    else {
       // A bonus pig, then carry on from the same spot in the level.
       this.fightsWon++;
       this.lives++;
       this.boss = undefined;
-      this.bullets = [];
     }
     this.invulnerable = INVULNERABLE_STEPS;
+  }
+
+  private nextStage(): void {
+    const before = this.graphics;
+    this.fightsWon = 0;
+    this.stageIndex = (this.stageIndex + 1) % this.stages.length;
+    if (this.stageIndex === 0) this.loop++;
+    this.announcing = ANNOUNCE_STEPS;
+    if (this.graphics > before) {
+      this.upgrading = UPGRADE_STEPS;
+      this.sounds.push('power');
+    }
+    this.startFrom(0);
   }
 
   // --- projectiles, pickups, effects ---
@@ -600,13 +647,13 @@ export class World {
     }
   }
 
-  private explode(x: number, y: number, count: number, color: string): void {
+  private explode(x: number, y: number, count: number, color: string, power = 1): void {
     for (let i = 0; i < count; i++) {
       const angle = this.random() * Math.PI * 2;
-      const speed = this.random() * 2;
+      const speed = this.random() * 2 * power;
       this.particles.push({
         x, y, color, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-        life: 12 + this.random() * 20,
+        life: (12 + this.random() * 20) * Math.sqrt(power),
       });
     }
   }

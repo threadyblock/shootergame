@@ -1,15 +1,18 @@
 import { HUD_HEIGHT, PLAY_HEIGHT, ROOM, UI_PLAY_HEIGHT, UI_WIDTH, WIDTH } from '../config';
-import { ART, drawBoss, drawBubble, stamp } from './art';
+import { ART, drawBoss, drawBubble, stamp, useGraphics, type Graphics } from './art';
 import { drawBackground, THEMES } from './background';
 import { BOSSES } from './bosses';
 import { BUTTERFLIES, type Butterfly } from './cast';
 import { BURGERS, isAvailable, METER } from './powerups';
 import type { Boss, Enemy } from './types';
-import { BOSS_CHANNEL, BOSS_PLATE_X, bossHealth, FIGHTS_PER_LEVEL, isBossTalking, type World } from './world';
+import { BOSS_CHANNEL, BOSS_PLATE_X, bossHealth, FIGHTS_PER_LEVEL, FLASH_STEPS, isBossTalking, popProgress, UPGRADE_STEPS, type World } from './world';
 
 type Ctx = CanvasRenderingContext2D;
 
 const BURGER_CELL = 84;
+const PARTY = ['#ffe81f', '#ff9fe0', '#6ff2d6', '#ffffff'];
+/** Shown as each level starts. */
+const UPGRADES = ['', 'GRAPHICS UPGRADE: SHADING!', 'GRAPHICS UPGRADE: NOW IN 3D!'];
 
 /** Text with a dark outline, so it reads against the bright sky. */
 export function drawText(
@@ -132,10 +135,10 @@ function drawEnemy(ctx: Ctx, { kind, look, x, y, age }: Enemy): void {
   stamp(ctx, ART.butterflyBody, x, height, 1, tilt);
 }
 
-export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
+/** Everything in the world, in one art style. */
+function drawScene(ctx: Ctx, world: World, graphics: Graphics): void {
   const { boss, tick } = world;
-  drawBackground(ctx, tick, world.stage.theme);
-
+  useGraphics(graphics);
   ctx.save();
   ctx.scale(1 / ROOM, 1 / ROOM);
   drawTerrain(ctx, world);
@@ -144,6 +147,15 @@ export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
   if (boss) {
     ctx.save();
     ctx.translate(boss.x, boss.y);
+    if (boss.defeated !== undefined) {
+      // Swell up like a balloon, shaking harder and harder.
+      const pop = popProgress(boss);
+      drawShockwaves(ctx, boss.defeated);
+      ctx.translate(Math.sin(tick * 2.3) * 5 * pop, Math.cos(tick * 1.9) * 4 * pop);
+      ctx.rotate(Math.sin(tick * 0.9) * 0.16 * pop);
+      const swell = 1 + pop * pop * 0.55;
+      ctx.scale(swell + Math.sin(tick * 0.7) * 0.05, swell - Math.sin(tick * 0.7) * 0.05);
+    }
     drawBoss(ctx, boss.name, {
       mouth: BOSS_CHANNEL,
       teeth: boss.plates.map((hp, i) => ({ x: BOSS_PLATE_X[i], alive: hp > 0 })),
@@ -168,12 +180,128 @@ export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
     ctx.fill();
   }
   ctx.restore();
+}
 
+function drawShockwaves(ctx: Ctx, age: number): void {
+  for (let i = 0; i < 3; i++) {
+    const t = ((age + i * 15) % 45) / 45;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.6 * (1 - t)})`;
+    ctx.lineWidth = 5 * (1 - t);
+    ctx.beginPath();
+    ctx.arc(0, 0, 30 + t * 90, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+/** Sweep a line of light across the screen, with the old art style ahead of it and the new one behind. */
+function drawUpgrade(ctx: Ctx, world: World): void {
+  const x = Math.min(1, Math.max(0, (1 - world.upgrading / UPGRADE_STEPS - 0.1) / 0.75)) * (UI_WIDTH + 20) - 10;
+  for (const [from, to, graphics] of [[x, UI_WIDTH, world.graphics - 1], [0, x, world.graphics]] as const) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(from, 0, Math.max(0, to - from), UI_PLAY_HEIGHT);
+    ctx.clip();
+    drawScene(ctx, world, graphics as Graphics);
+    ctx.restore();
+  }
+  const glow = ctx.createLinearGradient(x - 22, 0, x + 6, 0);
+  glow.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  glow.addColorStop(0.8, 'rgba(255, 240, 160, 0.9)');
+  glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - 22, 0, 28, UI_PLAY_HEIGHT);
+}
+
+const BURST = ['#ff3d9a', '#ff8a1f', '#ffe81f', '#4fe36a', '#2fd3ff', '#9a5bff'];
+
+/** Rainbow rays and flying stars bursting out from behind a beaten boss, filling the sky by the time it pops. */
+function drawStarburst(ctx: Ctx, boss: Boss, age: number): void {
+  const pop = Math.min(1, popProgress(boss));
+  const reach = 40 + 460 * Math.min(1, pop * 1.8) ** 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, UI_WIDTH, UI_PLAY_HEIGHT);
+  ctx.clip();
+  ctx.translate(boss.x / ROOM, boss.y / ROOM);
+
+  // Two layers of spikes turning opposite ways. They turn slowly, so the colours swirl instead of strobing.
+  for (const [rays, turn, size, alpha] of [[18, 0.012, 1, 0.75], [12, -0.018, 0.6, 0.6]]) {
+    ctx.globalAlpha = alpha * Math.min(1, age / 12);
+    const step = (Math.PI * 2) / rays;
+    for (let i = 0; i < rays; i++) {
+      const angle = i * step + age * turn;
+      const length = reach * size * (i % 2 ? 0.75 : 1);
+      ctx.fillStyle = BURST[i % BURST.length];
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(angle - step * 0.42) * length, Math.sin(angle - step * 0.42) * length);
+      ctx.lineTo(Math.cos(angle) * length * 1.25, Math.sin(angle) * length * 1.25);
+      ctx.lineTo(Math.cos(angle + step * 0.42) * length, Math.sin(angle + step * 0.42) * length);
+      ctx.fill();
+    }
+  }
+
+  ctx.globalAlpha = 1;
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 60 + pop * 70);
+  glow.addColorStop(0, 'rgba(255, 255, 235, 0.95)');
+  glow.addColorStop(1, 'rgba(255, 255, 235, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(-140, -140, 280, 280);
+
+  for (let i = 0; i < 26; i++) {
+    const flight = age * (2 + (i % 5) * 0.5) - (i % 7) * 14;
+    if (flight < 0) continue;
+    const distance = flight % 380;
+    const angle = i * 2.4;
+    drawStar(ctx, Math.cos(angle) * distance, Math.sin(angle) * distance, 3 + distance * 0.022, age * 0.06 + i, i % 2 ? '#ffffff' : '#ffe81f');
+  }
+  ctx.restore();
+}
+
+function drawStar(ctx: Ctx, x: number, y: number, size: number, turn: number, color: string): void {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? size * 0.45 : size;
+    const angle = (i * Math.PI) / 5 + turn;
+    ctx.lineTo(x + Math.cos(angle) * r, y + Math.sin(angle) * r);
+  }
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+function drawVictory(ctx: Ctx, boss: Boss, finale = false): void {
+  const { defeated = 0, final, fight } = boss;
+  const size = 26 * Math.min(1, defeated / 10) * (1 + Math.sin(defeated * 0.25) * 0.05);
+  const left = FIGHTS_PER_LEVEL - fight;
+  const [title, reward] = final
+    ? [finale ? 'YOU DID IT!!!' : 'BOSS DEFEATED!', finale ? '+20000 POINTS' : '+10000 POINTS']
+    : [`${fight} DOWN, ${left} TO GO!`, '+2000 POINTS AND A BONUS PIG'];
+  const color = PARTY[Math.floor(defeated / 8) % PARTY.length];
+  drawText(ctx, title, UI_WIDTH * 0.4, 82, color, Math.max(1, size), 'center');
+  if (defeated > 15) drawText(ctx, reward, UI_WIDTH * 0.4, 106, '#ffffff', 10, 'center');
+}
+
+export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
+  const { boss } = world;
+  drawBackground(ctx, world.tick, world.stage.theme);
+  if (boss?.defeated !== undefined) drawStarburst(ctx, boss, boss.defeated);
+  if (world.upgrading > 0) drawUpgrade(ctx, world);
+  else drawScene(ctx, world, world.graphics);
+  if (world.flash > 0) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${(world.flash / FLASH_STEPS) * 0.85})`;
+    ctx.fillRect(0, 0, UI_WIDTH, UI_PLAY_HEIGHT);
+  }
+
+  if (boss?.defeated !== undefined) drawVictory(ctx, boss, world.stage.finale);
   if (boss) drawBossHealth(ctx, boss, world.stage.finale);
   if (boss && isBossTalking(boss)) drawBossLine(ctx, boss, world.stage.finale);
   if (world.announcing > 0 && !boss) {
     ctx.globalAlpha = Math.min(1, world.announcing / 30);
     drawText(ctx, world.stageTitle, UI_WIDTH / 2, UI_PLAY_HEIGHT * 0.36, '#ffe81f', 30, 'center');
+    if (world.loop === 0 && UPGRADES[world.stageIndex]) {
+      drawText(ctx, UPGRADES[world.stageIndex], UI_WIDTH / 2, UI_PLAY_HEIGHT * 0.36 + 26, '#6ff2d6', 12, 'center');
+    }
     ctx.globalAlpha = 1;
   }
   drawHud(ctx, world, highScore);

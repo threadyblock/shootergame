@@ -1,5 +1,5 @@
 import { UI_HEIGHT, UI_WIDTH } from '../config';
-import { ART, drawBoss, stamp } from './art';
+import { ART, drawBoss, stamp, useGraphics } from './art';
 import { drawBackground } from './background';
 import { drawLogo, WIN_TITLE } from './logo';
 import { BURGERS } from './powerups';
@@ -29,6 +29,7 @@ function drawConfetti(ctx: CanvasRenderingContext2D, age: number): void {
 export function drawWinScreen(
   ctx: CanvasRenderingContext2D, age: number, score: number, prompt: string | undefined,
 ): void {
+  useGraphics(3);
   drawBackground(ctx, age, 'sunset');
   const line = (text: string, y: number, color: string, size: number) =>
     drawText(ctx, text, UI_WIDTH / 2, y, color, size, 'center');

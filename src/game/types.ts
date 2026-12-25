@@ -52,6 +52,8 @@ export interface Boss extends Box {
   fight: number;
   /** True for the fight that ends the level. */
   final: boolean;
+  /** Steps since it was beaten; it swells up and pops. */
+  defeated?: number;
 }
 
 /** A drifting cloud of fart. */

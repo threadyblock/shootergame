@@ -30,6 +30,7 @@ npm run build    # type-check and build to dist/
 - Every token upgrades your burger: plain, then bacon, then bacon and cheese, then loaded with vegetables, and finally loaded with french fries flying out at 45 degrees.
 - Tokens also move the highlight along the power meter: turbo (burgers come out and fly faster), rings (onion rings that roll along the ground), piglet (a helper that copies your weapons) and shield. Press the power-up button to buy the highlighted one.
 - The pig farts as it flies, and lets out a big one with every token. It's just for show.
+- The graphics upgrade as you go: flat cartoon in level 1, shaded in level 2, and 3D from level 3 on.
 - The shield absorbs five hits, but not terrain.
 - You start with five pigs. Losing one costs a topping, a piglet and any shield, and returns you to the last checkpoint, or straight back into the fight if a boss is on screen.
 - Level 1 is a sunset full of grumpy fruit and vegetables, with Auntie Sarah, a giant poop, as the boss. Level 2 is a blue and green lagoon full of butterflies, ruled by Uncle Richard, a wedge of moldy cheese. Level 3 is a purple twilight full of Chinese food, with Auntie Kelly, a grumpy bottom with a blonde ponytail. Beat her and you face the last boss, a giant bubble tea full of bottom-shaped boba, in a single big fight. Then comes the win screen, and the levels repeat, harder.
@@ -49,7 +50,8 @@ npm run build    # type-check and build to dist/
 | `src/game/powerups.ts` | Power meter rules |
 | `src/game/cast.ts` | Which food or butterfly each enemy is |
 | `src/game/bosses.ts` | The bosses' lines, voices and ammunition |
-| `src/game/art.ts` | Cartoon characters and food |
+| `src/game/art.ts` | Cartoon characters and food, in three styles |
+| `src/game/light.ts` | The lighting that makes the art look shaded or 3D |
 | `src/game/background.ts` | The skies and each level's colours |
 | `src/game/logo.ts` | Title text and its lettering |
 | `src/game/render.ts` | Puts the scene and HUD together |

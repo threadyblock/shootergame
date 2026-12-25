@@ -1,7 +1,7 @@
 import { UI_HEIGHT, UI_WIDTH } from '../config';
 import type { Audio } from '../engine/audio';
 import type { Input } from '../engine/input';
-import { ART, stamp } from './art';
+import { ART, prepareArt, stamp, useGraphics } from './art';
 import { BOSSES } from './bosses';
 import { drawBackground } from './background';
 import { drawLogo, TITLE } from './logo';
@@ -41,7 +41,11 @@ export class Game {
   /** When the game was last over or won. */
   private endedAt = 0;
 
-  constructor(private input: Input, private audio: Audio) {}
+  constructor(private input: Input, private audio: Audio) {
+    // Draw the fancier art while the title screen is up, a moment apart to keep it smooth.
+    setTimeout(() => prepareArt(2), 600);
+    setTimeout(() => prepareArt(3), 1200);
+  }
 
   pause(): void {
     if (this.screen === 'playing') this.screen = 'paused';
@@ -53,7 +57,8 @@ export class Game {
     this.tick++;
     if (input.pressed('mute')) this.audio.toggleMute();
     const paused = this.screen === 'paused';
-    const facingBoss = this.world.boss && (paused || this.screen === 'playing');
+    const { boss } = this.world;
+    const facingBoss = boss && boss.defeated === undefined && (paused || this.screen === 'playing');
     this.audio.updateMusic(facingBoss ? 'spooky' : 'march', !paused);
 
     switch (this.screen) {
@@ -109,6 +114,7 @@ export class Game {
 
     const { touch } = this.input;
     if (this.screen === 'title') {
+      useGraphics(1);
       drawBackground(ctx, this.tick, 'sunset');
       const [names, event, year] = TITLE;
       const bob = Math.sin(this.tick * 0.05) * 4;
