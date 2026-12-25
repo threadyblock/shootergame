@@ -17,7 +17,7 @@ export interface Shot extends Box {
   dead: boolean;
 }
 
-export type BulletLook = 'seed' | 'poop' | 'mold' | 'stink' | 'cheese' | 'cookie';
+export type BulletLook = 'seed' | 'poop' | 'mold' | 'stink' | 'boba' | 'cheese' | 'cookie';
 export interface Bullet extends Box { vx: number; vy: number; look: BulletLook; dead: boolean }
 
 export type EnemyKind = 'fan' | 'rusher' | 'carrier' | 'turret';
@@ -48,7 +48,9 @@ export interface Boss extends Box {
   maxHealth: number;
   plates: number[];
   age: number;
-  /** True for the fight that ends the level, false for a mid-level visit. */
+  /** Which of the level's fights this is, counting from 1. */
+  fight: number;
+  /** True for the fight that ends the level. */
   final: boolean;
 }
 

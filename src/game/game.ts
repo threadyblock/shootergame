@@ -9,7 +9,7 @@ import { BURGERS } from './powerups';
 import { drawPig, drawText, drawWorld } from './render';
 import { STAGES } from './stage';
 import { drawWinScreen } from './win';
-import { World } from './world';
+import { FIGHTS_PER_LEVEL, World } from './world';
 
 /** Steps before each screen can be dismissed, so a frantic tap doesn't skip it. */
 const GAME_OVER_HOLD = 45;
@@ -85,8 +85,10 @@ export class Game {
         for (const sound of this.world.sounds.splice(0)) {
           if (sound !== 'taunt') this.audio.play(sound);
           else if (this.world.boss) {
-            const { line, pitch } = BOSSES[this.world.boss.name];
-            this.audio.speak(line, pitch);
+            const { name, fight } = this.world.boss;
+            const { line, pitch } = BOSSES[name];
+            const count = this.world.stage.finale ? '' : ` Fight ${fight} of ${FIGHTS_PER_LEVEL}!`;
+            this.audio.speak(line + count, pitch);
           }
         }
         this.highScore = Math.max(this.highScore, this.world.score);

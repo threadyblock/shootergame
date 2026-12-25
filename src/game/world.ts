@@ -29,17 +29,17 @@ const ENEMY_STATS: Record<EnemyKind, { hp: number; hw: number; hh: number; score
   turret: { hp: 2, hw: 7, hh: 8, score: 200 },
 };
 
-/** Mid-level visits are much lighter fights than the one that ends the level. */
+/** Times the boss is fought in each level. Beating it the last time ends the level. */
+export const FIGHTS_PER_LEVEL = 3;
+/** Earlier fights are much lighter than the one that ends the level. */
 const BOSS_FIGHT = {
   visit: { hp: 12, plateHp: 4, score: 2000, throwEvery: 150, poops: [-26, 26] },
-  final: { hp: 60, plateHp: 8, score: 10000, throwEvery: 105, poops: [-26, -13, 13, 26] },
+  finale: { hp: 110, plateHp: 14, score: 20000, throwEvery: 110, poops: [] },
+  final: { hp: 36, plateHp: 6, score: 10000, throwEvery: 120, poops: [-26, -13, 13, 26] },
 };
-/** Score that brings the boss's first visit, then the points needed after each fight for the next. */
-const FIRST_VISIT_SCORE = 4000;
-const VISIT_EVERY = 6000;
-/** No visits this close to the end of the level, where the boss is about to appear anyway. */
-const NO_VISIT_ZONE = 400;
-/** Steps for the terrain to sink away for a visit, or rise back afterwards. */
+/** Points needed, from the start of a level or the last fight, to bring the boss on. */
+const FIGHT_EVERY = 4000;
+/** Steps for the terrain to sink away for a fight, or rise back afterwards. */
 const TERRAIN_SHIFT_STEPS = 90;
 /** Horizontal offsets, from the boss centre, of the teeth (plates) shielding the tongue (core). */
 export const BOSS_PLATE_X = [-14, -4, 6];
@@ -47,7 +47,15 @@ const BOSS_CORE_X = 12;
 /** Half height of the mouth, the only place a boss can be hurt. */
 export const BOSS_CHANNEL = 9;
 /** Steps after the boss appears between which it introduces itself. It fights once finished. */
-const BOSS_TALK = { from: 75, until: 315 };
+const TALK_FROM = 75;
+/** Where the finale's straw ends, relative to the boss, and the angles it sprays at, below straight ahead. */
+const STRAW = { x: -20, y: -58 };
+const SPRAY_ANGLES = [-0.1, 0.2, 0.5, 0.8, 1.1];
+
+/** Longer lines get longer to be read out. */
+function talkUntil(boss: Boss): number {
+  return TALK_FROM + Math.max(240, BOSSES[boss.name].line.length * 4);
+}
 
 /** How much fight a boss has left, teeth included, from 1 down to 0. */
 export function bossHealth({ hp, plates, maxHealth }: Boss): number {
@@ -55,7 +63,7 @@ export function bossHealth({ hp, plates, maxHealth }: Boss): number {
 }
 
 export function isBossTalking(boss: Boss): boolean {
-  return boss.age >= BOSS_TALK.from && boss.age < BOSS_TALK.until;
+  return boss.age >= TALK_FROM && boss.age < talkUntil(boss);
 }
 
 /**
@@ -93,7 +101,9 @@ export class World {
 
   /** Terrain height multiplier: sinks to 0 to clear the stage for the boss. */
   private terrainLevel = 1;
-  private nextVisit = FIRST_VISIT_SCORE;
+  private nextFightScore = FIGHT_EVERY;
+  /** Boss fights won so far in this level. */
+  private fightsWon = 0;
   private stageIndex = 0;
   private nextSpawn = 0;
   /** Thumb movement the pig hasn't caught up with yet. */
@@ -113,7 +123,21 @@ export class World {
 
   /** Level number shown to the player, which keeps counting up as the stages repeat. */
   get level(): number {
-    return this.loop * this.stages.length + this.stageIndex + 1;
+    const levels = this.stages.filter((stage) => !stage.finale).length;
+    return this.loop * levels + Math.min(this.stageIndex + 1, levels);
+  }
+
+  /** What to call the current stage on screen. */
+  get stageTitle(): string {
+    return this.stage.finale ? 'FINAL BOSS' : `LEVEL ${this.level}`;
+  }
+
+  private get fights(): number {
+    return this.stage.finale ? 1 : FIGHTS_PER_LEVEL;
+  }
+
+  private bossRules(final: boolean) {
+    return BOSS_FIGHT[this.stage.finale ? 'finale' : final ? 'final' : 'visit'];
   }
 
   step(input: InputState): void {
@@ -332,15 +356,18 @@ export class World {
     }
     this.shiftTerrain();
     if (this.boss || this.respawning > 0) return;
-    if (this.distance >= this.stage.length) this.summonBoss(true);
-    else if (this.score >= this.nextVisit && this.distance < this.stage.length - NO_VISIT_ZONE) this.summonBoss(false);
+    // A slow scorer still meets the boss, at even distances through the level.
+    const latest = (this.stage.length * (this.fightsWon + 1)) / this.fights;
+    if (this.score >= this.nextFightScore || this.distance >= latest) this.summonBoss();
   }
 
-  private summonBoss(final: boolean): void {
-    const { hp, plateHp } = BOSS_FIGHT[final ? 'final' : 'visit'];
+  private summonBoss(): void {
+    const fight = this.fightsWon + 1;
+    const final = fight === this.fights;
+    const { hp, plateHp } = this.bossRules(final);
     this.boss = {
       name: this.stage.boss,
-      x: WIDTH + 50, y: PLAY_HEIGHT / 2, hw: 34, hh: 30, hp, maxHp: hp, final,
+      x: WIDTH + 50, y: PLAY_HEIGHT / 2, hw: 34, hh: 30, hp, maxHp: hp, fight, final,
       maxHealth: hp + plateHp * BOSS_PLATE_X.length,
       plates: BOSS_PLATE_X.map(() => plateHp), age: 0,
     };
@@ -449,19 +476,20 @@ export class World {
     const b = this.boss;
     if (!b) return;
     b.age++;
-    if (b.age === BOSS_TALK.from) this.sounds.push('taunt');
+    if (b.age === TALK_FROM) this.sounds.push('taunt');
     const restX = WIDTH - 56;
     if (b.x > restX) {
       b.x -= 0.8;
       return;
     }
-    const fighting = b.age - BOSS_TALK.until;
+    const fighting = b.age - talkUntil(b);
     if (fighting < 0) return;
     b.y = PLAY_HEIGHT / 2 + Math.sin(fighting * 0.008) * 45;
     if (this.respawning > 0) return;
-    const { throwEvery, poops } = BOSS_FIGHT[b.final ? 'final' : 'visit'];
+    const { throwEvery, poops } = this.bossRules(b.final);
     if (b.age % Math.max(60, throwEvery - this.loop * 15) === 0) {
       for (const dy of poops) this.addBullet(b.x - 34, b.y + dy, -2.5, 0, BOSSES[b.name].throws, 5, 4);
+      if (this.stage.finale) this.sprayFarts(b);
       this.sounds.push('toot');
     }
     if (b.age % 160 === 0) {
@@ -470,10 +498,18 @@ export class World {
     }
   }
 
+  /** A fan of farts from the end of the straw, with gaps to slip through. */
+  private sprayFarts(b: Boss): void {
+    const speed = 1.7 + this.loop * 0.3;
+    for (const angle of SPRAY_ANGLES) {
+      this.addBullet(b.x + STRAW.x, b.y + STRAW.y, -Math.cos(angle) * speed, Math.sin(angle) * speed, BOSSES[b.name].throws, 5, 4);
+    }
+  }
+
   /** The body absorbs everything except shots into the mouth, and a boss can't be hurt while introducing itself. */
   private hitBoss(b: Boss, shot: Shot): void {
     const front = shot.x + shot.hw;
-    if (b.age >= BOSS_TALK.until && Math.abs(shot.y - b.y) <= BOSS_CHANNEL) {
+    if (b.age >= talkUntil(b) && Math.abs(shot.y - b.y) <= BOSS_CHANNEL) {
       const plate = b.plates.findIndex((hp) => hp > 0);
       const targetX = b.x + (plate === -1 ? BOSS_CORE_X : BOSS_PLATE_X[plate]);
       if (front < targetX) return; // Still on its way into the mouth.
@@ -490,16 +526,18 @@ export class World {
     for (let i = 0; i < 5; i++) {
       this.explode(b.x + (this.random() - 0.5) * 60, b.y + (this.random() - 0.5) * 50, 25, BOSSES[b.name].splat);
     }
-    this.addScore(BOSS_FIGHT[b.final ? 'final' : 'visit'].score);
-    this.nextVisit = this.score + VISIT_EVERY;
+    this.addScore(this.bossRules(b.final).score);
+    this.nextFightScore = this.score + FIGHT_EVERY;
     this.sounds.push('clear', 'blast');
     if (b.final) {
+      this.fightsWon = 0;
       this.stageIndex = (this.stageIndex + 1) % this.stages.length;
       if (this.stageIndex === 0) this.loop++;
       this.announcing = ANNOUNCE_STEPS;
       this.startFrom(0);
     } else {
       // A bonus pig, then carry on from the same spot in the level.
+      this.fightsWon++;
       this.lives++;
       this.boss = undefined;
       this.bullets = [];

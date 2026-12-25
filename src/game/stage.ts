@@ -18,6 +18,8 @@ export interface Stage {
   theme: ThemeName;
   cast: Cast;
   boss: BossName;
+  /** The end of the game: a single, bigger boss fight instead of a numbered level. */
+  finale?: true;
   /** Scrolling stops here and the boss arrives. */
   length: number;
   /** Respawn points, ascending, starting at 0. */
@@ -186,8 +188,23 @@ const STAGE_3: Stage = {
   ],
 };
 
+/** A short breather with some tokens, then the last boss. */
+const FINALE: Stage = {
+  theme: 'rainbow',
+  cast: 'takeout',
+  boss: 'boba',
+  finale: true,
+  length: 260,
+  checkpoints: [0],
+  terrain: [[0, 0, 0]],
+  spawns: [
+    { at: 30, kind: 'carrier', y: 90 },
+    { at: 70, kind: 'carrier', y: 150 },
+  ],
+};
+
 /** Played in order, then again from the start but harder. */
-export const STAGES = [STAGE_1, STAGE_2, STAGE_3];
+export const STAGES = [STAGE_1, STAGE_2, STAGE_3, FINALE];
 
 /** Floor and ceiling thickness at a distance along the stage. */
 export function terrainAt(stage: Stage, distance: number): { floor: number; ceiling: number } {

@@ -32,8 +32,8 @@ npm run build    # type-check and build to dist/
 - The pig farts as it flies, and lets out a big one with every token. It's just for show.
 - The shield absorbs five hits, but not terrain.
 - You start with five pigs. Losing one costs a topping, a piglet and any shield, and returns you to the last checkpoint, or straight back into the fight if a boss is on screen.
-- Level 1 is a sunset full of grumpy fruit and vegetables, with Auntie Sarah, a giant poop, as the boss. Level 2 is a blue and green lagoon full of butterflies, ruled by Uncle Richard, a wedge of moldy cheese. Level 3 is a purple twilight full of Chinese food, with Auntie Kelly, a grumpy bottom with a blonde ponytail. Beat her for the win screen; the levels then repeat, harder.
-- Once a boss has introduced itself, throw burgers into its mouth to knock out the teeth, then hit the tongue. The meter at the top shows how much fight it has left. The level's boss drops in for a shorter fight at 4,000 points and then every 6,000 points after each win (which earns a bonus pig), and waits at the end of the level for the full one.
+- Level 1 is a sunset full of grumpy fruit and vegetables, with Auntie Sarah, a giant poop, as the boss. Level 2 is a blue and green lagoon full of butterflies, ruled by Uncle Richard, a wedge of moldy cheese. Level 3 is a purple twilight full of Chinese food, with Auntie Kelly, a grumpy bottom with a blonde ponytail. Beat her and you face the last boss, a giant bubble tea full of bottom-shaped boba, in a single big fight. Then comes the win screen, and the levels repeat, harder.
+- Once a boss has introduced itself, throw burgers into its mouth to knock out the teeth, then hit the tongue. The meter at the top shows how much fight it has left. You fight each level's boss three times, and the meter shows which fight you're on. It turns up every 4,000 points, or a third of the way further through the level if that comes first. The first two fights are short and earn a bonus pig; winning the third, bigger one ends the level.
 
 ## Code layout
 

@@ -82,10 +82,10 @@ test('a shield absorbs a bullet', () => {
   expect(world.loadout.shield).toBe(1);
 });
 
-test('the boss can be beaten from the front, which starts the next loop', () => {
+test('beating the boss three times from the front starts the next loop', () => {
   const world = new World([{ ...EMPTY, length: 10 }], calm);
   world.lives = 999;
-  for (let i = 0; i < 6000 && world.loop === 0; i++) {
+  for (let i = 0; i < 15000 && world.loop === 0; i++) {
     world.invulnerable = 10;
     if (world.boss) world.player.y = world.boss.y;
     world.step(hold('fire'));
@@ -131,7 +131,7 @@ test('the boss introduces herself once before fighting', () => {
       taunts++;
       spokeAt = i;
     }
-    if (world.boss && isBossTalking(world.boss)) expect(world.boss.plates).toEqual([8, 8, 8]);
+    if (world.boss && isBossTalking(world.boss)) expect(world.boss.plates).toEqual([4, 4, 4]);
     if (world.bullets.length) expect(i - spokeAt).toBeGreaterThan(200);
   }
   expect(taunts).toBe(1);
@@ -140,14 +140,14 @@ test('the boss introduces herself once before fighting', () => {
 
 const TUNNEL: Stage = { ...EMPTY, terrain: [[0, 40, 40]] };
 
-test('the boss visits at a score milestone, then the level carries on from the same spot', () => {
+test('the boss turns up at a score milestone, then the level carries on from the same spot', () => {
   const world = new World([TUNNEL], calm);
   run(world, 100);
   expect(world.boss).toBeUndefined();
   world.score = 4000;
   run(world, 1);
   const { distance } = world;
-  expect(world.boss?.final).toBe(false);
+  expect(world.boss).toMatchObject({ fight: 1, final: false });
   run(world, 100);
   expect(world.distance).toBe(distance);
   expect(world.gapAt(200)).toEqual({ top: 0, bottom: PLAY_HEIGHT });
@@ -185,7 +185,7 @@ test('beating each final boss leads to the next level, then round again harder',
   const world = new World(short, calm);
   const met: string[] = [];
   const levels = [world.level];
-  for (let i = 0; i < 30000 && world.loop === 0; i++) {
+  for (let i = 0; i < 60000 && world.loop === 0; i++) {
     world.invulnerable = 10;
     if (world.boss) {
       world.player.y = world.boss.y;
@@ -194,7 +194,7 @@ test('beating each final boss leads to the next level, then round again harder',
     world.step(hold('fire'));
     if (world.level !== levels.at(-1)) levels.push(world.level);
   }
-  expect(met).toEqual(['sarah', 'richard', 'kelly']);
+  expect(met).toEqual(['sarah', 'richard', 'kelly', 'boba']);
   expect(levels).toEqual([1, 2, 3, 4]);
   expect(world.stage.theme).toBe('sunset');
 });
@@ -202,9 +202,10 @@ test('beating each final boss leads to the next level, then round again harder',
 test('level 2 enemies are all butterflies', () => {
   const world = new World([STAGES[1]], calm);
   const looks = new Set<string>();
-  for (let i = 0; i < 5000; i++) {
+  for (let i = 0; i < 15000 && world.loop === 0; i++) {
     world.invulnerable = 10;
-    world.step(hold());
+    if (world.boss) world.player.y = world.boss.y;
+    world.step(hold(...(world.boss ? ['fire' as const] : [])));
     for (const e of world.enemies) looks.add(e.look);
   }
   expect([...looks].every((look) => (BUTTERFLIES as readonly string[]).includes(look))).toBe(true);
@@ -214,9 +215,10 @@ test('level 2 enemies are all butterflies', () => {
 test('level 3 enemies are all Chinese food', () => {
   const world = new World([STAGES[2]], calm);
   const looks = new Set<string>();
-  for (let i = 0; i < 5000; i++) {
+  for (let i = 0; i < 15000 && world.loop === 0; i++) {
     world.invulnerable = 10;
-    world.step(hold());
+    if (world.boss) world.player.y = world.boss.y;
+    world.step(hold(...(world.boss ? ['fire' as const] : [])));
     for (const e of world.enemies) looks.add(e.look);
   }
   expect([...looks].sort()).toEqual(['bao', 'cookie', 'dumpling', 'eggroll', 'noodles', 'shrimp', 'takeout']);
@@ -224,18 +226,41 @@ test('level 3 enemies are all Chinese food', () => {
 
 test('the boss health meter runs from full down to empty', () => {
   const world = new World([{ ...EMPTY, length: 1 }], calm);
-  const readings: number[] = [];
-  for (let i = 0; i < 10000 && world.loop === 0; i++) {
+  const readings: number[][] = [];
+  for (let i = 0; i < 15000 && world.loop === 0; i++) {
     world.invulnerable = 10;
     if (world.boss) {
       world.player.y = world.boss.y;
-      readings.push(bossHealth(world.boss));
+      (readings[world.boss.fight - 1] ??= []).push(bossHealth(world.boss));
     }
     world.step(hold('fire'));
   }
-  expect(readings[0]).toBe(1);
-  expect(readings.every((h, i) => h > 0 && (i === 0 || h <= readings[i - 1]))).toBe(true);
-  expect(readings.at(-1)).toBeLessThan(0.1);
+  expect(readings).toHaveLength(3);
+  for (const fight of readings) {
+    expect(fight[0]).toBe(1);
+    expect(fight.every((h, i) => h > 0 && (i === 0 || h <= fight[i - 1]))).toBe(true);
+    expect(fight.at(-1)).toBeLessThan(0.15);
+  }
+});
+
+test.each([['fast', 4000], ['slow', 0]])('a %s scorer fights each boss three times, then the last boss once', (_, bonus) => {
+  const stages = STAGES.map((stage) => ({ ...stage, terrain: EMPTY.terrain, spawns: [] }));
+  const world = new World(stages, calm);
+  world.loadout.burger = 3;
+  const fights: string[] = [];
+  let boss = world.boss;
+  for (let i = 0; i < 60000 && world.loop === 0; i++) {
+    world.invulnerable = 10;
+    if (world.boss && world.boss !== boss) fights.push(`${world.boss.name} ${world.boss.fight}${world.boss.final ? ' final' : ''}`);
+    if (!world.boss) world.score += bonus / 100;
+    boss = world.boss;
+    if (world.boss) world.player.y = world.boss.y;
+    world.step(hold('fire'));
+  }
+  expect(fights).toEqual([
+    ...['sarah', 'richard', 'kelly'].flatMap((name) => [`${name} 1`, `${name} 2`, `${name} 3 final`]),
+    'boba 1 final',
+  ]);
 });
 
 test('turbo throws burgers more often and faster', () => {
@@ -281,4 +306,10 @@ test('dragging into the edge of the screen does not delay coming back', () => {
   const { x } = world.player;
   world.step(drag(3, 0));
   expect(world.player.x).toBeCloseTo(x + 3);
+});
+
+test('the finale is titled as the final boss, not as a level', () => {
+  const world = new World(STAGES.slice(-1), calm);
+  expect(world.stageTitle).toBe('FINAL BOSS');
+  expect(new World(STAGES, calm).stageTitle).toBe('LEVEL 1');
 });

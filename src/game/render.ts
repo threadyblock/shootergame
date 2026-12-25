@@ -5,7 +5,7 @@ import { BOSSES } from './bosses';
 import { BUTTERFLIES, type Butterfly } from './cast';
 import { BURGERS, isAvailable, METER } from './powerups';
 import type { Boss, Enemy } from './types';
-import { BOSS_CHANNEL, BOSS_PLATE_X, bossHealth, isBossTalking, type World } from './world';
+import { BOSS_CHANNEL, BOSS_PLATE_X, bossHealth, FIGHTS_PER_LEVEL, isBossTalking, type World } from './world';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -89,7 +89,7 @@ function drawHud(ctx: Ctx, world: World, highScore: number): void {
   const { loadout } = world;
   drawText(ctx, `SCORE ${String(world.score).padStart(6, '0')}`, 6, 8);
   drawText(ctx, `HI ${String(highScore).padStart(6, '0')}`, UI_WIDTH / 2, 8, '#ffe45c', 8, 'center');
-  drawText(ctx, `PIGS ${world.lives}  LEVEL ${world.level}`, UI_WIDTH - 6, 8, '#ffffff', 8, 'right');
+  drawText(ctx, `PIGS ${world.lives}  ${world.stageTitle}`, UI_WIDTH - 6, 8, '#ffffff', 8, 'right');
 
   ctx.fillStyle = '#240a3f';
   ctx.fillRect(0, UI_PLAY_HEIGHT, UI_WIDTH, HUD_HEIGHT);
@@ -169,21 +169,21 @@ export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
   }
   ctx.restore();
 
-  if (boss) drawBossHealth(ctx, boss);
-  if (boss && isBossTalking(boss)) drawBossLine(ctx, BOSSES[boss.name].line);
+  if (boss) drawBossHealth(ctx, boss, world.stage.finale);
+  if (boss && isBossTalking(boss)) drawBossLine(ctx, boss, world.stage.finale);
   if (world.announcing > 0 && !boss) {
     ctx.globalAlpha = Math.min(1, world.announcing / 30);
-    drawText(ctx, `LEVEL ${world.level}`, UI_WIDTH / 2, UI_PLAY_HEIGHT * 0.36, '#ffe81f', 30, 'center');
+    drawText(ctx, world.stageTitle, UI_WIDTH / 2, UI_PLAY_HEIGHT * 0.36, '#ffe81f', 30, 'center');
     ctx.globalAlpha = 1;
   }
   drawHud(ctx, world, highScore);
 }
 
-function drawBossHealth(ctx: Ctx, boss: Boss): void {
+function drawBossHealth(ctx: Ctx, boss: Boss, finale = false): void {
   const [width, height, y] = [140, 6, 25];
   const x = (UI_WIDTH - width) / 2;
   const health = bossHealth(boss);
-  drawText(ctx, BOSSES[boss.name].title, UI_WIDTH / 2, 19, '#ffffff', 7, 'center');
+  drawText(ctx, `${BOSSES[boss.name].title}  ${finale ? 'FINAL BOSS' : `FIGHT ${boss.fight}/${FIGHTS_PER_LEVEL}`}`, UI_WIDTH / 2, 19, '#ffffff', 7, 'center');
   ctx.fillStyle = '#240a3f';
   ctx.beginPath();
   ctx.roundRect(x - 1.5, y - 1.5, width + 3, height + 3, 4);
@@ -194,12 +194,13 @@ function drawBossHealth(ctx: Ctx, boss: Boss): void {
   ctx.fill();
 }
 
-/** The boss's introduction, wrapped to short lines. */
-function drawBossLine(ctx: Ctx, line: string): void {
-  const lines = line.match(/.{1,19}(\s|$)/g) ?? [];
+/** The boss's introduction, wrapped to short lines, and which fight this is. */
+function drawBossLine(ctx: Ctx, { name, fight, final }: Boss, finale = false): void {
+  const lines: string[] = BOSSES[name].line.match(/.{1,19}(\s|$)/g) ?? [];
+  lines.push(finale ? 'FINAL BOSS!' : `${final ? 'FINAL FIGHT' : 'FIGHT'} ${fight}/${FIGHTS_PER_LEVEL}!`);
   const [x, y, width] = [118, 36, 152];
   drawBubble(ctx, x, y, width, lines.length * 14 + 10);
   lines.forEach((text, i) => {
-    drawText(ctx, text.trim(), x + width / 2, y + 12.5 + i * 14, '#3b1233', 11, 'center', false);
+    drawText(ctx, text.trim(), x + width / 2, y + 12.5 + i * 14, i === lines.length - 1 ? '#d6246e' : '#3b1233', 11, 'center', false);
   });
 }

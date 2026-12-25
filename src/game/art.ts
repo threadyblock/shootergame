@@ -480,6 +480,27 @@ const stink: Drawing = (c) => {
   face(c, 0, 0.4, 0.8);
 };
 
+/** A tapioca pearl that looks remarkably like a bottom. */
+function bobaButt(c: Ctx, x: number, y: number, r: number, tilt = 0): void {
+  c.save();
+  c.translate(x, y);
+  c.rotate(tilt);
+  c.scale(r, r);
+  c.lineWidth = 1 / r;
+  // Narrow at the waist, with two round cheeks below.
+  shape(c, '#8a4b2e', () => {
+    c.moveTo(-0.6, -0.95);
+    c.bezierCurveTo(-0.75, -0.4, -1.3, -0.3, -1.25, 0.3);
+    c.bezierCurveTo(-1.2, 1.05, -0.3, 1.1, 0, 0.62);
+    c.bezierCurveTo(0.3, 1.1, 1.2, 1.05, 1.25, 0.3);
+    c.bezierCurveTo(1.3, -0.3, 0.75, -0.4, 0.6, -0.95);
+    c.quadraticCurveTo(0, -0.75, -0.6, -0.95);
+  });
+  line(c, INK, 1.2 / r, () => { c.moveTo(0, 0.62); c.quadraticCurveTo(0.12, 0.1, 0, -0.4); });
+  for (const side of [-1, 1]) oval(c, '#d49a74', side * 0.68, 0.05, 0.26, 0.17, false, side * 0.5);
+  c.restore();
+}
+
 const cheese: Drawing = (c) => {
   polygon(c, '#ffd02e', [[-6.5, 1], [5, -5], [6.5, 1], [6.5, 5], [-6.5, 5]]);
   line(c, INK, 0.7, () => { c.moveTo(-6.5, 1); c.lineTo(6.5, 1); });
@@ -508,6 +529,7 @@ export const ART = {
     poop: sprite(18, 18, miniPoop),
     mold: sprite(16, 14, mold),
     stink: sprite(18, 16, stink),
+    boba: sprite(20, 18, (c) => bobaButt(c, 0, 0, 6.6)),
     cheese: sprite(16, 14, cheese),
     cookie: sprite(...FOOD.cookie),
   },
@@ -570,7 +592,8 @@ export function drawBoss(c: Ctx, name: BossName, pose: BossPose): void {
   c.strokeStyle = INK;
   if (name === 'sarah') auntieSarah(c, pose);
   else if (name === 'richard') uncleRichard(c, pose);
-  else auntieKelly(c, pose);
+  else if (name === 'kelly') auntieKelly(c, pose);
+  else bubbleTea(c, pose);
   bossMouth(c, pose);
   c.restore();
 }
@@ -731,6 +754,63 @@ function auntieKelly(c: Ctx, { hurt, age }: BossPose): void {
   for (const side of [-1, 1]) {
     shape(c, shade, () => c.ellipse(side * 8, -18, 6.6, 7.6 - hurt * 2.5, 0, Math.PI * 1.08, Math.PI * 1.92));
     line(c, '#c98a1c', 3, () => { c.moveTo(side * 3, -25); c.lineTo(side * 15, -29); });
+  }
+}
+
+/** A giant bubble tea, full of bottoms, with a bendy straw that never stops tooting. */
+function bubbleTea(c: Ctx, { hurt, age }: BossPose): void {
+  // Farts puffing out of the straw.
+  for (let i = 0; i < 4; i++) {
+    const t = ((age + i * 15) % 60) / 60;
+    c.save();
+    c.globalAlpha *= 0.8 * (1 - t);
+    stamp(c, ART.puff, -23 - t * 26, -58 - Math.sin(t * 3 + i) * 7, 0.4 + t * 0.7, t);
+    c.restore();
+  }
+  // Fat stripy straw with an elbow.
+  const straw = () => { c.moveTo(12, -34); c.lineTo(9, -54); c.quadraticCurveTo(8, -58, 3, -58); c.lineTo(-19, -58); };
+  c.save();
+  c.lineCap = 'butt';
+  line(c, INK, 11, straw);
+  line(c, '#ff7ac0', 8, straw);
+  c.setLineDash([4, 5]);
+  line(c, '#ffffff', 8, straw);
+  c.restore();
+  oval(c, '#7a2a5a', -19.5, -58, 1.8, 4.6);
+
+  const cup = () => {
+    c.moveTo(-34, -32);
+    c.lineTo(34, -32);
+    c.lineTo(26, 38);
+    c.quadraticCurveTo(25, 41, 21, 41);
+    c.lineTo(-21, 41);
+    c.quadraticCurveTo(-25, 41, -26, 38);
+    c.closePath();
+  };
+  shape(c, '#e3b88a', cup);
+  c.save();
+  c.beginPath();
+  cup();
+  c.clip();
+  // A creamy top, darker tea below, and a layer of boba jiggling about.
+  oval(c, '#fff0dc', 0, -34, 40, 9, false);
+  c.fillStyle = 'rgba(168, 104, 62, 0.3)';
+  c.fillRect(-40, 14, 80, 30);
+  const pearls: Point[] = [[-15.5, 33], [0, 33.5], [15.5, 33], [-23, 20.5], [-7.6, 21.5], [7.6, 21.5], [23, 20.5]];
+  for (const [i, [x, y]] of pearls.entries()) {
+    bobaButt(c, x, y + Math.sin(age * 0.08 + i * 1.7) * 0.9, 6.2, Math.sin(age * 0.05 + i) * 0.2);
+  }
+  // Light catching the side of the cup.
+  line(c, 'rgba(255, 255, 255, 0.55)', 3, () => { c.moveTo(-28.5, -20); c.lineTo(-24.5, 14); });
+  c.restore();
+  c.beginPath();
+  cup();
+  c.stroke();
+  shape(c, '#ff9fd2', () => c.roundRect(-37, -37, 74, 7, 3));
+  bossEyes(c, -18, hurt);
+  for (const side of [-1, 1]) {
+    line(c, INK, 3, () => { c.moveTo(side * 3, -25); c.lineTo(side * 14, -28.5); });
+    oval(c, '#ff9fa0', side * 24, -7, 4, 2.8, false);
   }
 }
 
