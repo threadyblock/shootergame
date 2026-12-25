@@ -34,6 +34,13 @@ export function newLoadout(): Loadout {
   return { cursor: -1, burger: 0, speed: 0, rings: false, piglets: 0, shield: 0 };
 }
 
+/** Losing a pig costs one topping, one piglet and any shield; speed and onion rings are kept. */
+export function loseUpgrades(loadout: Loadout): void {
+  loadout.burger = Math.max(0, loadout.burger - 1);
+  loadout.piglets = Math.max(0, loadout.piglets - 1);
+  loadout.shield = 0;
+}
+
 /** Each token adds toppings and moves the meter highlight one slot along, wrapping at the end. */
 export function collectToken(loadout: Loadout): void {
   loadout.burger = Math.min(loadout.burger + 1, BURGERS.length - 1);

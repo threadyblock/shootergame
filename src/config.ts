@@ -9,6 +9,6 @@ export const PLAY_HEIGHT = HEIGHT - HUD_HEIGHT;
 export const STEP_MS = 1000 / 60;
 export const SCROLL_SPEED = 0.75;
 
-export const START_LIVES = 3;
+export const START_LIVES = 5;
 export const RESPAWN_STEPS = 90;
-export const INVULNERABLE_STEPS = 120;
+export const INVULNERABLE_STEPS = 180;

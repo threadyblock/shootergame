@@ -58,14 +58,14 @@ test('wiping out a formation drops one token', () => {
   expect(world.tokens).toHaveLength(1);
 });
 
-test('being hit costs a life and power-ups, then returns to the checkpoint', () => {
+test('being hit costs a life and one topping, then returns to the checkpoint', () => {
   const world = new World({ ...EMPTY, checkpoints: [0, 50] }, calm);
   run(world, 200);
-  world.loadout.speed = 3;
+  Object.assign(world.loadout, { burger: 3, speed: 3, piglets: 1, shield: 0 });
   world.bullets.push({ ...world.player, vx: 0, vy: 0, look: 'seed', dead: false });
   run(world, 1);
   expect(world.lives).toBe(START_LIVES - 1);
-  expect(world.loadout.speed).toBe(0);
+  expect(world.loadout).toMatchObject({ burger: 2, speed: 3, piglets: 0 });
   run(world, RESPAWN_STEPS);
   expect(world.respawning).toBe(0);
   expect(world.distance).toBeLessThan(55);

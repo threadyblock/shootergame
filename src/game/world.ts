@@ -2,7 +2,7 @@ import {
   INVULNERABLE_STEPS, PLAY_HEIGHT, RESPAWN_STEPS, SCROLL_SPEED, START_LIVES, WIDTH,
 } from '../config';
 import type { InputState } from '../engine/input';
-import { activatePowerUp, BURGERS, collectToken, newLoadout } from './powerups';
+import { activatePowerUp, BURGERS, collectToken, loseUpgrades, newLoadout } from './powerups';
 import { JUICE, produceFor } from './produce';
 import { lastCheckpoint, terrainAt, type Spawn, type Stage } from './stage';
 import {
@@ -211,7 +211,7 @@ export class World {
   private killPlayer(): void {
     this.explode(this.player.x, this.player.y, 40, '#ff9ecb');
     this.sounds.push('death');
-    this.loadout = newLoadout();
+    loseUpgrades(this.loadout);
     this.lives--;
     if (this.lives <= 0) this.gameOver = true;
     else this.respawning = RESPAWN_STEPS;
@@ -291,7 +291,7 @@ export class World {
             e.x -= 1.3;
             e.y += Math.sign(this.player.y - e.y) * Math.min(0.9, Math.abs(this.player.y - e.y));
           } else {
-            e.vx = Math.max(-4.5, e.vx - 0.12);
+            e.vx = Math.max(-3.6, e.vx - 0.09);
             e.x += e.vx;
           }
           break;
@@ -313,13 +313,13 @@ export class World {
 
   private maybeShoot(e: Enemy): void {
     if (e.x > WIDTH - 8 || e.x < this.player.x + 40 || this.respawning > 0) return;
-    const chance = e.kind === 'turret' ? 0.011 : e.kind === 'rusher' ? 0 : 0.0025;
+    const chance = e.kind === 'turret' ? 0.008 : e.kind === 'rusher' ? 0 : 0.0018;
     if (this.random() < chance * (1 + this.loop * 0.5)) this.fireAtPlayer(e.x, e.y);
   }
 
   private fireAtPlayer(x: number, y: number, look: BulletLook = 'seed', size = 2.5): void {
     const angle = Math.atan2(this.player.y - y, this.player.x - x);
-    const speed = 1.7 + this.loop * 0.3;
+    const speed = 1.4 + this.loop * 0.3;
     this.addBullet(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed, look, size, size);
   }
 
@@ -359,11 +359,11 @@ export class World {
     if (fighting < 0) return;
     b.y = PLAY_HEIGHT / 2 + Math.sin(fighting * 0.012) * 50;
     if (this.respawning > 0) return;
-    if (b.age % Math.max(50, 80 - this.loop * 10) === 0) {
-      for (const dy of [-26, -13, 13, 26]) this.addBullet(b.x - 34, b.y + dy, -3, 0, 'poop', 5, 4);
+    if (b.age % Math.max(60, 105 - this.loop * 15) === 0) {
+      for (const dy of [-26, -13, 13, 26]) this.addBullet(b.x - 34, b.y + dy, -2.5, 0, 'poop', 5, 4);
       this.sounds.push('toot');
     }
-    if (b.age % 130 === 0) {
+    if (b.age % 160 === 0) {
       this.fireAtPlayer(b.x - 24, b.y, 'cheese', 4);
       this.sounds.push('spit');
     }
