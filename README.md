@@ -26,13 +26,14 @@ npm run build    # type-check and build to dist/
 ## How it plays
 
 - You are a flying pig throwing hamburgers at grumpy fruit and vegetables.
-- Pineapples, and formations you wipe out completely, drop star tokens.
+- Pineapples, golden butterflies, and formations you wipe out completely, drop star tokens.
 - Every token upgrades your burger: plain, then bacon, then bacon and cheese, then loaded with vegetables, and finally loaded with french fries flying out at 45 degrees.
 - Tokens also move the highlight along the power meter: speed, rings (onion rings that roll along the ground), piglet (a helper that copies your weapons) and shield. Press the power-up button to buy the highlighted one.
 - The pig farts as it flies, and lets out a big one with every token. It's just for show.
 - The shield absorbs five hits, but not terrain.
-- You start with five pigs. Losing one costs a topping, a piglet and any shield, and returns you to the last checkpoint, or straight back into the fight if Auntie Sarah is on screen.
-- The boss is Auntie Sarah, a giant poop. Once she has introduced herself, throw burgers into her mouth to knock out her teeth, then hit her tongue. She drops in for a shorter fight at 4,000 points and then every 6,000 points after you beat her (each win earns a bonus pig), and waits at the end of the stage for the full one. The stage then repeats, harder.
+- You start with five pigs. Losing one costs a topping, a piglet and any shield, and returns you to the last checkpoint, or straight back into the fight if a boss is on screen.
+- Level 1 is a sunset full of grumpy fruit and vegetables, with Auntie Sarah, a giant poop, as the boss. Level 2 is a blue and green lagoon full of butterflies, ruled by Uncle Richard, a block of moldy cheese. The levels then repeat, harder.
+- Once a boss has introduced itself, throw burgers into its mouth to knock out the teeth, then hit the tongue. The level's boss drops in for a shorter fight at 4,000 points and then every 6,000 points after each win (which earns a bonus pig), and waits at the end of the level for the full one.
 
 ## Code layout
 
@@ -45,13 +46,14 @@ npm run build    # type-check and build to dist/
 | `src/game/world.ts` | The simulation: player, enemies, boss, collisions |
 | `src/game/stage.ts` | Level data: terrain, enemy waves, checkpoints |
 | `src/game/powerups.ts` | Power meter rules |
-| `src/game/produce.ts` | Which fruit or vegetable each enemy is |
+| `src/game/cast.ts` | Which fruit, vegetable or butterfly each enemy is |
+| `src/game/bosses.ts` | The bosses' lines, voices and ammunition |
 | `src/game/art.ts` | Cartoon characters and food |
-| `src/game/background.ts` | The sunset |
+| `src/game/background.ts` | The skies and each level's colours |
 | `src/game/logo.ts` | Title text and its lettering |
 | `src/game/render.ts` | Puts the scene and HUD together |
 
-The simulation doesn't touch the DOM, so the tests run it headlessly. To change the level, edit `STAGE_1` in `stage.ts`.
+The simulation doesn't touch the DOM, so the tests run it headlessly. To change a level or add one, edit `STAGES` in `stage.ts`.
 
 ## Ideas for next steps
 

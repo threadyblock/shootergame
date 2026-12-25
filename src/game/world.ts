@@ -1,15 +1,17 @@
 import {
-  INVULNERABLE_STEPS, PLAY_HEIGHT, RESPAWN_STEPS, SCROLL_SPEED, START_LIVES, WIDTH,
+  INVULNERABLE_STEPS, PLAY_HEIGHT, RESPAWN_STEPS, ROOM, SCROLL_SPEED, START_LIVES, WIDTH,
 } from '../config';
 import type { InputState } from '../engine/input';
+import { BOSSES } from './bosses';
 import { activatePowerUp, BURGERS, collectToken, loseUpgrades, newLoadout } from './powerups';
-import { JUICE, produceFor } from './produce';
+import { JUICE, lookFor } from './cast';
 import { lastCheckpoint, terrainAt, type Spawn, type Stage } from './stage';
 import {
   overlaps, type Boss, type Box, type Bullet, type BulletLook, type Enemy, type EnemyKind,
   type Particle, type Puff, type Shot, type SoundName, type Squad, type Token,
 } from './types';
 
+const ANNOUNCE_STEPS = 150;
 const PIGLET_SPACING = 14;
 const SPAWN_X = WIDTH + 16;
 const EXTRA_LIFE_EVERY = 20000;
@@ -29,17 +31,16 @@ const BOSS_FIGHT = {
 /** Score that brings the boss's first visit, then the points needed after each fight for the next. */
 const FIRST_VISIT_SCORE = 4000;
 const VISIT_EVERY = 6000;
-/** No visits this close to the end of the level, where she's about to appear anyway. */
+/** No visits this close to the end of the level, where the boss is about to appear anyway. */
 const NO_VISIT_ZONE = 400;
 /** Steps for the terrain to sink away for a visit, or rise back afterwards. */
 const TERRAIN_SHIFT_STEPS = 90;
-/** Horizontal offsets, from the boss centre, of the teeth (plates) shielding her tongue (core). */
+/** Horizontal offsets, from the boss centre, of the teeth (plates) shielding the tongue (core). */
 export const BOSS_PLATE_X = [-14, -4, 6];
 const BOSS_CORE_X = 12;
-/** Half height of the mouth, the only place she can be hurt. */
+/** Half height of the mouth, the only place a boss can be hurt. */
 export const BOSS_CHANNEL = 9;
-export const BOSS_LINE = 'I am Auntie Sarah, I smell like beef and cheese!!!';
-/** Steps after the boss appears between which she introduces herself. She fights once finished. */
+/** Steps after the boss appears between which it introduces itself. It fights once finished. */
 const BOSS_TALK = { from: 75, until: 315 };
 
 export function isBossTalking(boss: Boss): boolean {
@@ -67,7 +68,9 @@ export class World {
   distance = 0;
   score = 0;
   lives = START_LIVES;
-  /** Times the stage has been cleared; raises enemy fire rate and bullet speed. */
+  /** Steps left to show the level number for. */
+  announcing = ANNOUNCE_STEPS;
+  /** Times all the stages have been cleared; raises enemy fire rate and bullet speed. */
   loop = 0;
   invulnerable = INVULNERABLE_STEPS;
   /** Steps until the pig returns, or 0 while it is alive. */
@@ -80,19 +83,30 @@ export class World {
   /** Terrain height multiplier: sinks to 0 to clear the stage for the boss. */
   private terrainLevel = 1;
   private nextVisit = FIRST_VISIT_SCORE;
+  private stageIndex = 0;
   private nextSpawn = 0;
   private fireCooldown = 0;
   private ringCooldown = 0;
   private nextToot = 120;
   private nextExtraLife = EXTRA_LIFE_EVERY;
 
-  constructor(readonly stage: Stage, private random: () => number = Math.random) {
+  constructor(readonly stages: Stage[], private random: () => number = Math.random) {
     this.resetTrail();
+  }
+
+  get stage(): Stage {
+    return this.stages[this.stageIndex];
+  }
+
+  /** Level number shown to the player, which keeps counting up as the stages repeat. */
+  get level(): number {
+    return this.loop * this.stages.length + this.stageIndex + 1;
   }
 
   step(input: InputState): void {
     if (this.gameOver) return;
     this.tick++;
+    if (this.announcing > 0) this.announcing--;
     if (this.respawning > 0) {
       if (--this.respawning === 0) this.respawn();
     } else {
@@ -138,7 +152,7 @@ export class World {
       dx *= Math.SQRT1_2;
       dy *= Math.SQRT1_2;
     }
-    const speed = 1.3 + this.loadout.speed * 0.45;
+    const speed = (1.3 + this.loadout.speed * 0.45) * ROOM;
     const x = Math.min(WIDTH - 18, Math.max(18, p.x + dx * speed));
     const y = Math.min(PLAY_HEIGHT - 12, Math.max(12, p.y + dy * speed));
     if (x !== p.x || y !== p.y) {
@@ -169,7 +183,7 @@ export class World {
       this.sounds.push('shot');
       for (const t of throwers) {
         const x = t.x + 14;
-        this.addShot({ kind: 'burger', x, y: t.y, hw, hh, vx: 5, vy: 0, damage });
+        this.addShot({ kind: 'burger', x, y: t.y, hw, hh, vx: 5 * ROOM, vy: 0, damage });
         if (!fries) continue;
         for (const direction of [-1, 1]) {
           this.addShot({
@@ -285,6 +299,7 @@ export class World {
   private summonBoss(final: boolean): void {
     const { hp, plateHp } = BOSS_FIGHT[final ? 'final' : 'visit'];
     this.boss = {
+      name: this.stage.boss,
       x: WIDTH + 50, y: PLAY_HEIGHT / 2, hw: 34, hh: 30, hp, maxHp: hp, final,
       plates: BOSS_PLATE_X.map(() => plateHp), age: 0,
     };
@@ -292,7 +307,7 @@ export class World {
     for (const e of this.enemies) {
       if (e.kind !== 'turret') continue;
       e.dead = true;
-      this.explode(e.x, e.y, 14, JUICE[e.produce]);
+      this.explode(e.x, e.y, 14, JUICE[e.look]);
     }
   }
 
@@ -308,11 +323,11 @@ export class World {
 
   private spawn({ kind, y = PLAY_HEIGHT / 2, count = 1, onCeiling = false }: Spawn): void {
     const { hp, hw, hh } = ENEMY_STATS[kind];
-    const produce = produceFor(kind, this.nextSpawn, onCeiling);
+    const look = lookFor(this.stage.cast, kind, this.nextSpawn, onCeiling);
     const squad: Squad | undefined = count > 1 ? { size: count, killed: 0 } : undefined;
     for (let i = 0; i < count; i++) {
       this.enemies.push({
-        kind, produce, hp, hw, hh, squad, onCeiling,
+        kind, look, hp, hw, hh, squad, onCeiling,
         x: SPAWN_X + i * 20, y, baseY: y, vx: 0, vy: 0, age: -i * 8, dead: false,
       });
     }
@@ -356,7 +371,8 @@ export class World {
 
   private maybeShoot(e: Enemy): void {
     if (e.x > WIDTH - 8 || e.x < this.player.x + 40 || this.respawning > 0) return;
-    const chance = e.kind === 'turret' ? 0.008 : e.kind === 'rusher' ? 0 : 0.0018;
+    // Enemies take longer to cross a roomier screen, so they shoot less often.
+    const chance = e.kind === 'turret' ? 0.0055 : e.kind === 'rusher' ? 0 : 0.0012;
     if (this.random() < chance * (1 + this.loop * 0.5)) this.fireAtPlayer(e.x, e.y);
   }
 
@@ -378,7 +394,7 @@ export class World {
     }
     e.dead = true;
     this.addScore(ENEMY_STATS[e.kind].score);
-    this.explode(e.x, e.y, 14, JUICE[e.produce]);
+    this.explode(e.x, e.y, 14, JUICE[e.look]);
     this.sounds.push('explode');
     const squadWiped = e.squad && ++e.squad.killed === e.squad.size;
     if (e.kind === 'carrier' || squadWiped) {
@@ -404,7 +420,7 @@ export class World {
     if (this.respawning > 0) return;
     const { throwEvery, poops } = BOSS_FIGHT[b.final ? 'final' : 'visit'];
     if (b.age % Math.max(60, throwEvery - this.loop * 15) === 0) {
-      for (const dy of poops) this.addBullet(b.x - 34, b.y + dy, -2.5, 0, 'poop', 5, 4);
+      for (const dy of poops) this.addBullet(b.x - 34, b.y + dy, -2.5, 0, BOSSES[b.name].throws, 5, 4);
       this.sounds.push('toot');
     }
     if (b.age % 160 === 0) {
@@ -413,7 +429,7 @@ export class World {
     }
   }
 
-  /** Her body absorbs everything except shots into the mouth, and she can't be hurt until she's done talking. */
+  /** The body absorbs everything except shots into the mouth, and a boss can't be hurt while introducing itself. */
   private hitBoss(b: Boss, shot: Shot): void {
     const front = shot.x + shot.hw;
     if (b.age >= BOSS_TALK.until && Math.abs(shot.y - b.y) <= BOSS_CHANNEL) {
@@ -431,13 +447,15 @@ export class World {
 
   private defeatBoss(b: Boss): void {
     for (let i = 0; i < 5; i++) {
-      this.explode(b.x + (this.random() - 0.5) * 60, b.y + (this.random() - 0.5) * 50, 25, '#8a5230');
+      this.explode(b.x + (this.random() - 0.5) * 60, b.y + (this.random() - 0.5) * 50, 25, BOSSES[b.name].splat);
     }
     this.addScore(BOSS_FIGHT[b.final ? 'final' : 'visit'].score);
     this.nextVisit = this.score + VISIT_EVERY;
     this.sounds.push('clear', 'blast');
     if (b.final) {
-      this.loop++;
+      this.stageIndex = (this.stageIndex + 1) % this.stages.length;
+      if (this.stageIndex === 0) this.loop++;
+      this.announcing = ANNOUNCE_STEPS;
       this.startFrom(0);
     } else {
       // A bonus pig, then carry on from the same spot in the level.

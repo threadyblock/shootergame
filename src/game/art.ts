@@ -1,9 +1,11 @@
 import { BURGERS } from './powerups';
-import type { Produce } from './produce';
+import type { BossName } from './bosses';
+import { BUTTERFLIES, type Butterfly, type Look } from './cast';
 
 /** Cartoon art, drawn once with canvas paths at high resolution and then reused as images. */
 type Ctx = CanvasRenderingContext2D;
 type Drawing = (c: Ctx) => void;
+type Point = [number, number];
 export interface Sprite { image: HTMLCanvasElement; width: number; height: number }
 
 /** Pixels per game unit in the cached images. */
@@ -211,7 +213,7 @@ function face(c: Ctx, x: number, y: number, s = 1): void {
 
 const LEAF = '#3fae49';
 
-const PRODUCE: Record<Produce, [number, number, Drawing]> = {
+const PRODUCE: Record<Exclude<Look, Butterfly>, [number, number, Drawing]> = {
   strawberry: [22, 24, (c) => {
     shape(c, '#ff3355', () => {
       c.moveTo(0, 10);
@@ -303,6 +305,63 @@ const PRODUCE: Record<Produce, [number, number, Drawing]> = {
   }],
 };
 
+// --- butterflies ---
+
+/** Wing colours: main, spots. */
+const WINGS: Record<Butterfly, [string, string]> = {
+  monarch: ['#ff8a1f', '#fff1c9'],
+  rose: ['#ff6fb5', '#ffe0f0'],
+  lemon: ['#fff05a', '#ff9d2e'],
+  violet: ['#b06bff', '#ffd93b'],
+  golden: ['#ffc928', '#ffffff'],
+  perched: ['#ff5a5a', '#ffe07a'],
+  hanging: ['#ff5a5a', '#ffe07a'],
+};
+
+/** Wings are separate from the body so they can flap. */
+const wings = (name: Butterfly): Drawing => (c) => {
+  const [main, spots] = WINGS[name];
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    shape(c, main, () => {
+      c.moveTo(0, 1);
+      c.bezierCurveTo(2, -5, 7, -12, 11.5, -9.5);
+      c.bezierCurveTo(14, -6, 10, 0, 5, 1.6);
+      c.bezierCurveTo(10, 1.6, 11, 6, 8, 8.8);
+      c.bezierCurveTo(5, 11, 1.4, 7, 0, 1);
+    });
+    oval(c, spots, 8.8, -5.8, 2, 1.6, false, -0.7);
+    oval(c, spots, 6.6, 5.4, 1.5, 1.7, false);
+    oval(c, INK, 11, -8, 0.8, 0.8, false);
+    line(c, INK, 0.5, () => { c.moveTo(1, 0); c.lineTo(6.5, -4); c.moveTo(1, 1.6); c.lineTo(5, 4); });
+    c.restore();
+  }
+};
+
+const butterflyBody: Drawing = (c) => {
+  for (const side of [-1, 1]) {
+    line(c, INK, 0.9, () => { c.moveTo(side, -5); c.quadraticCurveTo(side * 2, -9, side * 4.4, -9.6); });
+    oval(c, INK, side * 4.4, -9.6, 0.9, 0.9, false);
+  }
+  oval(c, '#5b3a78', 0, 3.4, 1.9, 6);
+  oval(c, '#7a52a0', 0, -2.4, 4.4, 4);
+  face(c, 0, -2.8, 0.85);
+};
+
+/** A daisy for turret butterflies to sit on, stem down. */
+const daisy: Drawing = (c) => {
+  line(c, INK, 3, () => { c.moveTo(0, 0); c.lineTo(0, 8); });
+  line(c, LEAF, 1.8, () => { c.moveTo(0, 0); c.lineTo(0, 8); });
+  oval(c, LEAF, 4, 5.6, 3.6, 1.5, true, -0.4);
+  c.lineWidth = 0.8;
+  for (let i = 0; i < 9; i++) {
+    const angle = (i / 9) * Math.PI * 2;
+    oval(c, '#ffffff', Math.cos(angle) * 6, Math.sin(angle) * 2.4 - 1, 3, 1.8);
+  }
+  oval(c, '#ffc928', 0, -1, 3.2, 1.8);
+};
+
 const seed: Drawing = (c) => {
   oval(c, '#fff6d8', 0, 0, 2.7);
   oval(c, '#ffffff', -0.8, -0.8, 0.9, 0.7, false);
@@ -316,6 +375,17 @@ const miniPoop: Drawing = (c) => {
   for (const x of [-9, 9]) {
     oval(c, '#ffffff', x, -4, 7, 8, false);
     oval(c, INK, x - 2, -3, 3.4, 4, false);
+  }
+};
+
+const mold: Drawing = (c) => {
+  const lumps: [number, number, number][] = [[-3, -1.6, 3.2], [3, -2, 3], [-1.8, 2.4, 3], [3, 2, 3.2], [0, 0, 3.6]];
+  for (const [x, y, r] of lumps) oval(c, '#4fae8a', x, y, r);
+  for (const [x, y, r] of lumps) oval(c, '#7fd4a8', x, y, r - 0.7, r - 0.7, false);
+  for (const [x, y] of [[-3, -1], [2.6, -2.4], [3, 2.6], [-1.4, 3]]) oval(c, '#2f7a6a', x, y, 0.8, 0.8, false);
+  for (const x of [-1.6, 1.6]) {
+    oval(c, '#ffffff', x, -0.2, 1.4, 1.6, false);
+    oval(c, INK, x - 0.4, 0, 0.7, 0.8, false);
   }
 };
 
@@ -345,19 +415,25 @@ export const ART = {
   bullets: {
     seed: sprite(8, 8, seed),
     poop: sprite(18, 18, miniPoop),
+    mold: sprite(16, 14, mold),
     cheese: sprite(16, 14, cheese),
   },
   produce: Object.fromEntries(
     Object.entries(PRODUCE).map(([name, [w, h, draw]]) => [name, sprite(w, h, draw)]),
-  ) as Record<Produce, Sprite>,
+  ) as Record<Exclude<Look, Butterfly>, Sprite>,
+  wings: Object.fromEntries(
+    BUTTERFLIES.map((name) => [name, sprite(30, 26, wings(name))]),
+  ) as Record<Butterfly, Sprite>,
+  butterflyBody: sprite(14, 26, butterflyBody),
+  daisy: sprite(22, 18, daisy),
 };
 
-/** Draw a sprite centred on a point. */
-export function stamp(c: Ctx, { image, width, height }: Sprite, x: number, y: number, scale = 1, angle = 0): void {
+/** Draw a sprite centred on a point. `squeeze` narrows it, for flapping wings. */
+export function stamp(c: Ctx, { image, width, height }: Sprite, x: number, y: number, scale = 1, angle = 0, squeeze = 1): void {
   c.save();
   c.translate(x, y);
   if (angle) c.rotate(angle);
-  if (scale !== 1) c.scale(scale, scale);
+  if (scale !== 1 || squeeze !== 1) c.scale(scale * squeeze, scale);
   c.drawImage(image, -width / 2, -height / 2, width, height);
   c.restore();
 }
@@ -382,31 +458,40 @@ function swirl(c: Ctx, fill: string, shine: string): void {
   oval(c, shine, -29, 13, 4, 2.2, false, -0.5);
 }
 
-/** Auntie Sarah. Her teeth and tongue are the targets. */
-export function drawAuntieSarah(
-  c: Ctx, mouth: number, teeth: { x: number; alive: boolean }[], hurt: number, age: number, talking: boolean,
-): void {
+/** What the drawing needs to know about a boss, with coordinates centred on its mouth. */
+export interface BossPose {
+  /** Half height of the open mouth. */
+  mouth: number;
+  teeth: { x: number; alive: boolean }[];
+  /** Damage so far, from 0 to 1. */
+  hurt: number;
+  age: number;
+  talking: boolean;
+}
+
+/** Draw a boss. Their teeth and tongue are the targets. */
+export function drawBoss(c: Ctx, name: BossName, pose: BossPose): void {
   c.save();
   c.lineWidth = 1.5;
   c.lineJoin = c.lineCap = 'round';
   c.strokeStyle = INK;
+  if (name === 'sarah') auntieSarah(c, pose);
+  else uncleRichard(c, pose);
+  bossMouth(c, pose);
+  c.restore();
+}
 
-  // Wafting stink lines.
-  for (const x of [-30, 31]) {
-    line(c, 'rgba(190, 240, 90, 0.85)', 2, () => {
-      for (let i = 0; i <= 10; i++) c.lineTo(x + Math.sin(i * 0.9 + age * 0.06) * 3, -14 - i * 2.4);
-    });
-  }
-  swirl(c, BROWN, BROWN_SHINE);
-
-  // Big emoji eyes, which narrow as she gets hurt.
+/** Big emoji eyes, which narrow as the boss gets hurt. */
+function bossEyes(c: Ctx, y: number, hurt: number): void {
   for (const x of [-8, 8]) {
-    oval(c, '#ffffff', x, -18, 6.6, 7.6 - hurt * 2.5);
-    oval(c, INK, x - 1.6, -17.4, 3, 3.6 - hurt, false);
-    oval(c, '#ffffff', x - 2.6, -19, 1, 1, false);
+    oval(c, '#ffffff', x, y, 6.6, 7.6 - hurt * 2.5);
+    oval(c, INK, x - 1.6, y + 0.6, 3, 3.6 - hurt, false);
+    oval(c, '#ffffff', x - 2.6, y - 1, 1, 1, false);
   }
+}
 
-  // Mouth: a wide grin that flaps while she talks.
+/** A wide grin that flaps while the boss talks. */
+function bossMouth(c: Ctx, { mouth, teeth, hurt, age, talking }: BossPose): void {
   const open = talking ? mouth * (0.65 + 0.35 * Math.sin(age * 0.45)) : mouth;
   const grin = () => {
     c.moveTo(-21, -open);
@@ -424,7 +509,70 @@ export function drawAuntieSarah(
   for (const { x, alive } of teeth) {
     if (alive) shape(c, '#ffffff', () => c.roundRect(x - 1, -open, 9, open * 1.15, [0, 0, 2, 2]));
   }
-  c.restore();
+}
+
+function auntieSarah(c: Ctx, { hurt, age }: BossPose): void {
+  // Wafting stink lines.
+  for (const x of [-30, 31]) {
+    line(c, 'rgba(190, 240, 90, 0.85)', 2, () => {
+      for (let i = 0; i <= 10; i++) c.lineTo(x + Math.sin(i * 0.9 + age * 0.06) * 3, -14 - i * 2.4);
+    });
+  }
+  swirl(c, BROWN, BROWN_SHINE);
+  bossEyes(c, -18, hurt);
+}
+
+/** A block of cheese that has been at the back of the fridge for far too long. */
+function uncleRichard(c: Ctx, { hurt, age }: BossPose): void {
+  // A wedge of blue cheese lying on its side: tip on the left, orange rind at the back.
+  polygon(c, '#fff6cf', [[-43, -2], [18, -47], [38, -27]]);
+  polygon(c, '#c9834a', [[18, -47], [24, -48], [43, -29], [38, -27]]);
+  polygon(c, '#c9834a', [[38, -27], [43, -29], [43, 28], [38, 31]]);
+  polygon(c, '#f3dc94', [[-43, -2], [38, -27], [38, 31], [-43, 31]]);
+  const veins: Point[][] = [
+    [[-42, 9], [-34, 11], [-30, 17], [-22, 18]], [[37, 2], [30, 5], [29, 12], [22, 17], [12, 18]],
+    [[36, -17], [30, -14], [29, -7]], [[-8, 30], [-3, 22], [4, 25]],
+  ];
+  for (const vein of veins) line(c, '#5a8fa8', 2.2, () => vein.forEach(([x, y]) => c.lineTo(x, y)));
+  for (const [x, y, r] of [[-34, 3, 2.6], [-13, 24, 3.4], [12, 25, 2.6], [32, -1, 2.4]]) {
+    oval(c, '#cfae5c', x, y, r, r * 0.9);
+  }
+  const patches: [number, number, number][] = [
+    [-29, 9, 4.6], [-35, 25, 5], [-27, 28, 3.6], [28, 10, 5], [33, 16, 3.8], [3, 28, 4.2], [30, 28, 4.4],
+    [19, -41, 4.6], [27, -34, 3.8], [40, -8, 3.6],
+  ];
+  for (const [x, y, r] of patches) {
+    for (let i = 0; i < 12; i++) {
+      const angle = (i / 12) * Math.PI * 2;
+      const fur = r + 1.8 + Math.sin(age * 0.05 + i * 2) * 0.5;
+      line(c, '#3f9478', 1, () => { c.moveTo(x, y); c.lineTo(x + Math.cos(angle) * fur, y + Math.sin(angle) * fur); });
+    }
+    oval(c, '#5fbf98', x, y, r, r * 0.9, false);
+    oval(c, '#9be0bf', x - r * 0.25, y - r * 0.25, r * 0.4, r * 0.35, false);
+  }
+  bossEyes(c, -19, hurt);
+  // Thick round glasses, with an arm reaching back past the rind.
+  line(c, INK, 2.4, () => { c.moveTo(17.6, -20); c.lineTo(37, -24); });
+  line(c, INK, 2.4, () => { c.moveTo(-2, -20); c.quadraticCurveTo(0, -22.5, 2, -20); });
+  for (const x of [-9.4, 9.4]) {
+    c.save();
+    c.lineWidth = 2.6;
+    oval(c, 'rgba(170, 225, 255, 0.28)', x, -19, 8.4, 8.6);
+    c.restore();
+    line(c, 'rgba(255, 255, 255, 0.9)', 1.3, () => { c.moveTo(x + 2.4, -24); c.lineTo(x + 5, -20.5); });
+  }
+  // Bushy eyebrows and an uncle's moustache.
+  for (const side of [-1, 1]) {
+    line(c, INK, 3.6, () => { c.moveTo(side * 4, -30.5); c.quadraticCurveTo(side * 9, -34.5, side * 15, -31); });
+    shape(c, '#6b4a2a', () => {
+      c.moveTo(0, -12.5);
+      c.quadraticCurveTo(side * 8, -16, side * 14, -10.5);
+      c.quadraticCurveTo(side * 19, -8.5, side * 22, -12.5);
+      c.quadraticCurveTo(side * 21, -4.5, side * 11, -6);
+      c.quadraticCurveTo(side * 4, -6.5, 0, -9);
+      c.closePath();
+    });
+  }
 }
 
 /** Speech bubble with its tail pointing right, towards the speaker. */

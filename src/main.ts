@@ -1,4 +1,4 @@
-import { HEIGHT, WIDTH } from './config';
+import { UI_HEIGHT, UI_WIDTH } from './config';
 import { Audio } from './engine/audio';
 import { Input } from './engine/input';
 import { placeGame, type Rect } from './engine/layout';
@@ -27,15 +27,15 @@ function safeArea(): Rect {
 /** Draw at the display's real resolution so text is sharp, keeping the 16:9 game area. */
 function resize(): void {
   const badge = findBadge()?.getBoundingClientRect();
-  const place = placeGame(safeArea(), WIDTH / HEIGHT, badge?.width && badge.height ? badge : undefined);
-  const scale = Math.max(1, (place.width / WIDTH) * devicePixelRatio);
+  const place = placeGame(safeArea(), UI_WIDTH / UI_HEIGHT, badge?.width && badge.height ? badge : undefined);
+  const scale = Math.max(1, (place.width / UI_WIDTH) * devicePixelRatio);
   canvas.style.left = `${place.x}px`;
   canvas.style.top = `${place.y}px`;
   canvas.style.width = `${place.width}px`;
   canvas.style.height = `${place.height}px`;
-  canvas.width = Math.round(WIDTH * scale);
-  canvas.height = Math.round(HEIGHT * scale);
-  ctx.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
+  canvas.width = Math.round(UI_WIDTH * scale);
+  canvas.height = Math.round(UI_HEIGHT * scale);
+  ctx.setTransform(canvas.width / UI_WIDTH, 0, 0, canvas.height / UI_HEIGHT, 0, 0);
   ctx.imageSmoothingQuality = 'high';
 }
 addEventListener('resize', resize);

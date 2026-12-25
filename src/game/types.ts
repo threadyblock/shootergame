@@ -1,4 +1,5 @@
-import type { Produce } from './produce';
+import type { BossName } from './bosses';
+import type { Look } from './cast';
 
 export type SoundName =
   | 'shot' | 'spit' | 'hit' | 'explode' | 'token' | 'power' | 'death' | 'clear' | 'toot' | 'blast';
@@ -16,14 +17,14 @@ export interface Shot extends Box {
   dead: boolean;
 }
 
-export type BulletLook = 'seed' | 'poop' | 'cheese';
+export type BulletLook = 'seed' | 'poop' | 'mold' | 'cheese';
 export interface Bullet extends Box { vx: number; vy: number; look: BulletLook; dead: boolean }
 
 export type EnemyKind = 'fan' | 'rusher' | 'carrier' | 'turret';
 
 export interface Enemy extends Box {
   kind: EnemyKind;
-  produce: Produce;
+  look: Look;
   hp: number;
   age: number;
   baseY: number;
@@ -40,6 +41,7 @@ export interface Squad { size: number; killed: number }
 export interface Token extends Box { dead: boolean }
 
 export interface Boss extends Box {
+  name: BossName;
   hp: number;
   maxHp: number;
   plates: number[];

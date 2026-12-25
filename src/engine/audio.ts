@@ -83,13 +83,13 @@ export class Audio {
   }
 
   /** Say a line aloud with the device's own voice, where it has one, over quieter music. */
-  speak(text: string): void {
+  speak(text: string, pitch: number): void {
     const synth = window.speechSynthesis;
     if (!synth || this.muted) return;
     this.stopSpeaking();
     const speech = new SpeechSynthesisUtterance(text);
     speech.lang = 'en-US';
-    speech.pitch = 1.4;
+    speech.pitch = pitch;
     speech.onend = speech.onerror = () => {
       if (this.speech !== speech) return;
       this.speech = undefined;

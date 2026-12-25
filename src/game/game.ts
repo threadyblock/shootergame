@@ -1,13 +1,14 @@
-import { HEIGHT, WIDTH } from '../config';
+import { UI_HEIGHT, UI_WIDTH } from '../config';
 import type { Audio } from '../engine/audio';
 import type { Input } from '../engine/input';
 import { ART, stamp } from './art';
+import { BOSSES } from './bosses';
 import { drawBackground } from './background';
 import { drawLogo, TITLE } from './logo';
 import { BURGERS } from './powerups';
 import { drawPig, drawText, drawWorld } from './render';
-import { STAGE_1 } from './stage';
-import { BOSS_LINE, World } from './world';
+import { STAGES } from './stage';
+import { World } from './world';
 
 /** Steps before game over can be dismissed, so a frantic tap doesn't skip it. */
 const GAME_OVER_HOLD = 45;
@@ -32,7 +33,7 @@ function saveHighScore(score: number): void {
 /** Title -> playing <-> paused -> game over -> title. */
 export class Game {
   screen: 'title' | 'playing' | 'paused' | 'gameover' = 'title';
-  world = new World(STAGE_1);
+  world = new World(STAGES);
   private highScore = loadHighScore();
   private tick = 0;
   private gameOverAt = 0;
@@ -53,7 +54,7 @@ export class Game {
     switch (this.screen) {
       case 'title':
         if (input.pressed('start') || input.pressed('fire')) {
-          this.world = new World(STAGE_1);
+          this.world = new World(STAGES);
           this.screen = 'playing';
         }
         break;
@@ -70,8 +71,11 @@ export class Game {
         }
         this.world.step(input);
         for (const sound of this.world.sounds.splice(0)) {
-          if (sound === 'taunt') this.audio.speak(BOSS_LINE);
-          else this.audio.play(sound);
+          if (sound !== 'taunt') this.audio.play(sound);
+          else if (this.world.boss) {
+            const { line, pitch } = BOSSES[this.world.boss.name];
+            this.audio.speak(line, pitch);
+          }
         }
         this.highScore = Math.max(this.highScore, this.world.score);
         if (this.world.gameOver) {
@@ -85,18 +89,18 @@ export class Game {
 
   render(ctx: CanvasRenderingContext2D): void {
     const line = (text: string, y: number, color?: string, size?: number) =>
-      drawText(ctx, text, WIDTH / 2, y, color, size, 'center');
+      drawText(ctx, text, UI_WIDTH / 2, y, color, size, 'center');
 
     const { touch } = this.input;
     if (this.screen === 'title') {
-      drawBackground(ctx, this.tick);
+      drawBackground(ctx, this.tick, 'sunset');
       const [names, event, year] = TITLE;
       const bob = Math.sin(this.tick * 0.05) * 4;
-      drawLogo(ctx, names, WIDTH / 2, 9, 1.5, false);
-      drawLogo(ctx, event, WIDTH / 2, 38, 2.7, true);
-      drawLogo(ctx, year, WIDTH / 2, 78, 2.3, true);
+      drawLogo(ctx, names, UI_WIDTH / 2, 9, 1.5, false);
+      drawLogo(ctx, event, UI_WIDTH / 2, 38, 2.7, true);
+      drawLogo(ctx, year, UI_WIDTH / 2, 78, 2.3, true);
       drawPig(ctx, 76, 90 + bob, this.tick, 1.5);
-      stamp(ctx, ART.burgers[BURGERS.length - 1], WIDTH - 76, 90 - bob, 1.9, Math.sin(this.tick * 0.03) * 0.2);
+      stamp(ctx, ART.burgers[BURGERS.length - 1], UI_WIDTH - 76, 90 - bob, 1.9, Math.sin(this.tick * 0.03) * 0.2);
       if (this.tick % 60 < 40) line(touch ? 'TAP TO START' : 'PRESS ENTER', 122, '#ffffff', 10);
       const help = touch
         ? ['DRAG ANYWHERE TO MOVE', 'YOUR PIG THROWS BURGERS BY ITSELF', 'TAP THE ROUND BUTTON TO POWER UP']
@@ -108,13 +112,13 @@ export class Game {
     drawWorld(ctx, this.world, this.highScore);
     if (this.screen === 'playing') return;
     ctx.fillStyle = 'rgba(36, 10, 63, 0.6)';
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillRect(0, 0, UI_WIDTH, UI_HEIGHT);
     if (this.screen === 'paused') {
-      line('PAUSED', HEIGHT / 2, '#ffe07a', 16);
-      if (touch) line('TAP TO RESUME', HEIGHT / 2 + 18, '#ffe07a', 10);
+      line('PAUSED', UI_HEIGHT / 2, '#ffe07a', 16);
+      if (touch) line('TAP TO RESUME', UI_HEIGHT / 2 + 18, '#ffe07a', 10);
     } else {
-      line('GAME OVER', HEIGHT / 2 - 10, '#ff4d5e', 20);
-      line(touch ? 'TAP TO CONTINUE' : 'PRESS ENTER', HEIGHT / 2 + 14, '#ffe07a', 10);
+      line('GAME OVER', UI_HEIGHT / 2 - 10, '#ff4d5e', 20);
+      line(touch ? 'TAP TO CONTINUE' : 'PRESS ENTER', UI_HEIGHT / 2 + 14, '#ffe07a', 10);
     }
   }
 }
