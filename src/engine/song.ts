@@ -223,7 +223,7 @@ const TECHNO: Note[][] = [0, 1, 2, 3].flatMap((section) => RAVE_BARS.flatMap(([b
 
 export const TUNES = {
   techno: { stepSeconds: 60 / TECHNO_BPM / 4, steps: TECHNO },
-  march: { stepSeconds: stepSeconds(132), steps: MARCH },
-  spooky: { stepSeconds: stepSeconds(104), steps: SPOOKY },
+  march: { stepSeconds: stepSeconds(142), steps: MARCH },
+  spooky: { stepSeconds: stepSeconds(112), steps: SPOOKY },
 } satisfies Record<string, Tune>;
 export type TuneName = keyof typeof TUNES;

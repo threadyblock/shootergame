@@ -8,7 +8,7 @@ test('notes convert to the right pitch', () => {
   expect(() => frequency('H2')).toThrow();
 });
 
-test.each([['march', 16, 29.1], ['spooky', 8, 18.5]] as const)('the %s tune is %i whole bars', (name, bars, seconds) => {
+test.each([['march', 16, 27.0], ['spooky', 8, 17.1]] as const)('the %s tune is %i whole bars', (name, bars, seconds) => {
   const { steps, stepSeconds } = TUNES[name];
   expect(steps).toHaveLength(bars * STEPS_PER_BAR);
   expect(steps.length * stepSeconds).toBeCloseTo(seconds, 1);

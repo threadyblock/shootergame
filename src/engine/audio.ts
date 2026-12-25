@@ -17,8 +17,8 @@ const EFFECTS: Record<SoundName, Effect> = {
   power: sweep('triangle', 440, 1760, 0.25, 0.12),
   death: sweep('sawtooth', 440, 30, 0.7, 0.1),
   clear: sweep('triangle', 330, 1320, 0.8, 0.12),
-  toot: (ctx, out, at) => fart(ctx, out, at, 0.18 + Math.random() * 0.2, 0.16),
-  blast: (ctx, out, at) => fart(ctx, out, at, 0.7 + Math.random() * 0.4, 0.34),
+  toot: (ctx, out, at) => fart(ctx, out, at, 0.18 + Math.random() * 0.2, 0.26),
+  blast: (ctx, out, at) => fart(ctx, out, at, 0.7 + Math.random() * 0.4, 0.55),
 };
 
 const MUSIC_VOLUME = 0.5;
