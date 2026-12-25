@@ -121,13 +121,13 @@ export class Game {
         const { loop } = this.world;
         this.world.step(input);
         for (const sound of this.world.sounds.splice(0)) {
-          if (sound === 'cheer') this.audio.speak(CHEER_SPOKEN, 1);
+          if (sound === 'cheer') this.audio.speak(CHEER_SPOKEN, 'man', 1, 0.6);
           else if (sound !== 'taunt') this.audio.play(sound);
           else if (this.world.boss) {
             const { name, fight } = this.world.boss;
-            const { line, pitch } = BOSSES[name];
+            const { line, speaker, pitch } = BOSSES[name];
             const count = this.world.stage.finale ? '' : ` Fight ${fight} of ${FIGHTS_PER_LEVEL}!`;
-            this.audio.speak(line + count, pitch);
+            this.audio.speak(line.replace(/!+/g, '!') + count, speaker, pitch, 0.12);
           }
         }
         this.highScore = Math.max(this.highScore, this.world.score);

@@ -2,6 +2,7 @@ import type { SoundName } from '../game/types';
 import { record } from './orchestra';
 import { TUNES, type TuneName } from './song';
 import { fart, tone } from './synth';
+import { pickVoice, type Speaker } from './voices';
 
 type Effect = (ctx: BaseAudioContext, out: AudioNode, at: number) => void;
 
@@ -22,6 +23,10 @@ const EFFECTS: Record<SoundName, Effect> = {
 };
 
 const MUSIC_VOLUME = 0.5;
+/** Share of its volume the music keeps while someone talks. */
+const MUSIC_UNDER_SPEECH = 0.08;
+/** Slightly slower than normal, so every word lands. */
+const SPEECH_RATE = 0.92;
 const MUTE_KEY = 'shootergame.muted';
 
 function loadMuted(): boolean {
@@ -34,7 +39,7 @@ function loadMuted(): boolean {
 
 export class Audio {
   muted = loadMuted();
-  private output?: { ctx: AudioContext; master: GainNode; music: GainNode };
+  private output?: { ctx: AudioContext; master: GainNode; music: GainNode; effects: GainNode };
   private musicOn = false;
   /** Tunes appear here once the orchestra has recorded them. */
   private recordings: Partial<Record<TuneName, AudioBuffer>> = {};
@@ -46,6 +51,8 @@ export class Audio {
   private interrupted?: TuneName;
   private playing?: { source: AudioBufferSourceNode; amp: GainNode; startedAt: number };
   private speech?: SpeechSynthesisUtterance;
+  /** Share of their volume that sound effects keep during the current speech. */
+  private effectsUnderSpeech = 1;
 
   constructor() {
     // Let the title screen appear first.
@@ -70,7 +77,9 @@ export class Audio {
       const music = ctx.createGain();
       music.gain.value = MUSIC_VOLUME;
       music.connect(master);
-      this.output = { ctx, master, music };
+      const effects = ctx.createGain();
+      effects.connect(master);
+      this.output = { ctx, master, music, effects };
       // iOS only allows speech later on if something was first spoken from a gesture.
       window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
     }
@@ -98,24 +107,34 @@ export class Audio {
 
   play(name: SoundName): void {
     if (!this.output || this.output.ctx.state !== 'running') return;
-    EFFECTS[name](this.output.ctx, this.output.master, this.output.ctx.currentTime);
+    EFFECTS[name](this.output.ctx, this.output.effects, this.output.ctx.currentTime);
   }
 
-  /** Say a line aloud with the device's own voice, where it has one, over quieter music. */
-  speak(text: string, pitch: number): void {
+  /**
+   * Say a line aloud with the device's own voice, where it has one, over much quieter
+   * music. Sound effects drop to `effects` of their volume.
+   */
+  speak(text: string, speaker: Speaker, pitch: number, effects: number): void {
     const synth = window.speechSynthesis;
     if (!synth || this.muted) return;
     this.stopSpeaking();
     const speech = new SpeechSynthesisUtterance(text);
-    speech.lang = 'en-US';
+    const voice = pickVoice(synth.getVoices(), speaker);
+    if (voice) speech.voice = voice;
+    speech.lang = voice?.lang ?? 'en-US';
     speech.pitch = pitch;
-    speech.onend = speech.onerror = () => {
+    speech.rate = SPEECH_RATE;
+    const finish = () => {
       if (this.speech !== speech) return;
       this.speech = undefined;
-      this.fadeMusic();
+      this.setVolumes();
     };
+    speech.onend = speech.onerror = finish;
+    // Some browsers forget to say when speech ends, which would leave the music hushed.
+    setTimeout(finish, 4000 + text.length * 120);
+    this.effectsUnderSpeech = effects;
     this.speech = speech;
-    this.fadeMusic();
+    this.setVolumes();
     synth.speak(speech);
   }
 
@@ -123,13 +142,18 @@ export class Audio {
     if (!this.speech) return;
     this.speech = undefined;
     window.speechSynthesis.cancel();
-    this.fadeMusic();
+    this.setVolumes();
   }
 
-  private fadeMusic(): void {
+  /** Balance the music and effects against anyone talking. */
+  private setVolumes(): void {
     if (!this.output) return;
-    const volume = !this.musicOn ? 0 : this.speech ? MUSIC_VOLUME * 0.25 : MUSIC_VOLUME;
-    this.output.music.gain.setTargetAtTime(volume, this.output.ctx.currentTime, 0.03);
+    const { ctx, music, effects } = this.output;
+    const volume = !this.musicOn ? 0 : this.speech ? MUSIC_VOLUME * MUSIC_UNDER_SPEECH : MUSIC_VOLUME;
+    // Hush quickly, but swell back gently.
+    const fade = this.speech || !this.musicOn ? 0.04 : 0.25;
+    music.gain.setTargetAtTime(volume, ctx.currentTime, fade);
+    effects.gain.setTargetAtTime(this.speech ? this.effectsUnderSpeech : 1, ctx.currentTime, fade);
   }
 
   /** How hard the techno beat is hitting right now, from 1 on the beat down to 0 just before the next. */
@@ -172,7 +196,7 @@ export class Audio {
         this.stopSpeaking();
         this.stopTune();
       }
-      this.fadeMusic();
+      this.setVolumes();
     }
     if (!on) return;
     if (!this.recordings[tune]) tune = 'march'; // Still being recorded.

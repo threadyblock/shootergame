@@ -64,7 +64,7 @@ const SPRAY_ANGLES = [-0.1, 0.2, 0.5, 0.8, 1.1];
 
 /** Longer lines get longer to be read out. */
 function talkUntil(boss: Boss): number {
-  return TALK_FROM + Math.max(240, BOSSES[boss.name].line.length * 4);
+  return TALK_FROM + Math.max(260, BOSSES[boss.name].line.length * 5);
 }
 
 /** How much fight a boss has left, teeth included, from 1 down to 0. */
