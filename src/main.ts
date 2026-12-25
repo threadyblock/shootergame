@@ -5,6 +5,7 @@ import { placeGame, type Rect } from './engine/layout';
 import { startLoop } from './engine/loop';
 import { TouchControls } from './engine/touch';
 import { Game } from './game/game';
+import { powerLabel } from './game/heroes';
 import { isAvailable, METER } from './game/powerups';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
@@ -66,11 +67,11 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function step(): void {
-  const { loadout } = game.world;
-  const power = METER[loadout.cursor];
+  const { loadout, hero } = game.world;
+  const power = loadout.cursor < 0 ? undefined : METER[loadout.cursor];
   touch.sync({
     playing: game.screen === 'playing',
-    power,
+    power: power && powerLabel(power, hero),
     muted: audio.muted,
     ready: power !== undefined && isAvailable(loadout, power),
   });

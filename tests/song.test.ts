@@ -14,7 +14,7 @@ test.each([['march', 16, 29.1], ['spooky', 8, 18.5]] as const)('the %s tune is %
   expect(steps.length * stepSeconds).toBeCloseTo(seconds, 1);
 });
 
-test.each([['march', 'lead'], ['spooky', 'ghost']] as const)('the %s melody plays one note at a time', (name, voice) => {
+test.each([['march', 'flute'], ['spooky', 'choir']] as const)('the %s melody plays one note at a time', (name, voice) => {
   let freeAt = 0;
   TUNES[name].steps.forEach((notes, step) => {
     for (const n of notes.filter((note) => note.voice === voice)) {
@@ -23,4 +23,12 @@ test.each([['march', 'lead'], ['spooky', 'ghost']] as const)('the %s melody play
     }
   });
   expect(freeAt).toBeGreaterThan(0);
+});
+
+test('the march builds up to the whole orchestra', () => {
+  const quarter = TUNES.march.steps.length / 4;
+  const players = [0, 1, 2, 3].map((i) => TUNES.march.steps.slice(i * quarter, (i + 1) * quarter).flat());
+  expect(players[3].length).toBeGreaterThan(players[0].length * 1.5);
+  expect(players[3].some((n) => n.voice === 'trumpet')).toBe(true);
+  expect(players[0].some((n) => n.voice === 'trumpet')).toBe(false);
 });

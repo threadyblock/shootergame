@@ -31,6 +31,9 @@ export class Input implements InputState {
   touch = false;
   /** Actions held by on-screen controls. */
   readonly virtual = new Set<Action>();
+  /** Where the screen was tapped or clicked since the last step, as fractions of the game's width and height. */
+  point?: { x: number; y: number };
+  private pointed?: { x: number; y: number };
   drag = { x: 0, y: 0 };
   private dragging = { x: 0, y: 0 };
   private keys = new Set<string>();
@@ -57,6 +60,11 @@ export class Input implements InputState {
     this.tapped.add(action);
   }
 
+  /** Report a tap or click at a spot on the game, as fractions of its width and height. */
+  pointAt(x: number, y: number): void {
+    this.pointed = { x, y };
+  }
+
   /** Report thumb movement, in world units. */
   dragBy(x: number, y: number): void {
     this.dragging.x += x;
@@ -65,6 +73,8 @@ export class Input implements InputState {
 
   /** Call once at the start of each simulation step. */
   poll(): void {
+    this.point = this.pointed;
+    this.pointed = undefined;
     this.drag = this.dragging;
     this.dragging = { x: 0, y: 0 };
     this.previous = this.current;

@@ -1,4 +1,5 @@
 import { ART, stamp } from './art';
+import type { Hero } from './heroes';
 import type { PowerUp } from './powerups';
 
 type Ctx = CanvasRenderingContext2D;
@@ -151,8 +152,8 @@ export function drawTurboTrail(ctx: Ctx, x: number, y: number, vx: number, vy: n
 }
 
 /** Small picture of a power-up for the bar along the bottom. */
-export function drawPowerIcon(ctx: Ctx, power: PowerUp, x: number, y: number, tick: number): void {
-  if (power === 'piglet') stamp(ctx, ART.pig.up, x, y, 0.36);
+export function drawPowerIcon(ctx: Ctx, power: PowerUp, hero: Hero, x: number, y: number, tick: number): void {
+  if (power === 'piglet') stamp(ctx, ART.heroes[hero].up, x, y, 0.36);
   else if (power === 'rings') stamp(ctx, ART.ring, x, y, 0.95);
   else if (power === 'shield') drawBubbleShield(ctx, x, y, 5, tick, false, 0);
   else {

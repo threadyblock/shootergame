@@ -30,10 +30,14 @@ export class TouchControls {
     this.bindButton(this.muteButton, 'mute');
 
     addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'touch') return;
       // Leave anything the host page adds, such as a badge, tappable.
       const target = e.target as Element;
       if (target !== document.body && target !== document.documentElement && target.id !== 'game') return;
+      if (!this.playing) {
+        const box = this.canvas.getBoundingClientRect();
+        input.pointAt((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height);
+      }
+      if (e.pointerType !== 'touch') return;
       input.touch = true;
       if (!this.playing) input.tap('start');
       else this.thumb ??= { id: e.pointerId, x: e.clientX, y: e.clientY };

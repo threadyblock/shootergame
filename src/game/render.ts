@@ -5,6 +5,7 @@ import { drawBackground, THEMES } from './background';
 import { BOSSES } from './bosses';
 import { drawBubbleShield, drawHalo, drawPowerIcon, drawToken, drawTurboTrail } from './effects';
 import { BUTTERFLIES, type Butterfly } from './cast';
+import { HEROES, powerLabel, type Hero } from './heroes';
 import { BURGERS, isAvailable, METER } from './powerups';
 import type { Boss, Enemy } from './types';
 import { BOSS_CHANNEL, BOSS_PLATE_X, bossHealth, CHEER_STEPS, FIGHTS_PER_LEVEL, FLASH_STEPS, isBossTalking, popProgress, SHIELD_JOLT_STEPS, UPGRADE_STEPS, type World } from './world';
@@ -33,8 +34,9 @@ export function drawText(
   ctx.fillText(text, x, y);
 }
 
-export function drawPig(ctx: Ctx, x: number, y: number, tick: number, scale = 1): void {
-  stamp(ctx, tick % 24 < 12 ? ART.pig.up : ART.pig.down, x, y, scale);
+export function drawHero(ctx: Ctx, hero: Hero, x: number, y: number, tick: number, scale = 1): void {
+  const { up, down } = ART.heroes[hero];
+  stamp(ctx, tick % 24 < 12 ? up : down, x, y, scale);
 }
 
 function drawTerrain(ctx: Ctx, world: World): void {
@@ -76,9 +78,9 @@ function drawPuffs(ctx: Ctx, world: World): void {
 function drawPlayer(ctx: Ctx, world: World): void {
   const { player, loadout, tick } = world;
   const piglets = world.piglets();
-  piglets.forEach((p, i) => drawPig(ctx, p.x, p.y, tick + i * 7, 0.55));
+  piglets.forEach((p, i) => drawHero(ctx, world.hero, p.x, p.y, tick + i * 7, 0.55));
   if (world.invulnerable > 0 && tick % 12 < 5) ctx.globalAlpha = 0.45;
-  drawPig(ctx, player.x, player.y, tick);
+  drawHero(ctx, world.hero, player.x, player.y, tick);
   ctx.globalAlpha = 1;
   if (loadout.shield === 0) return;
   const jolt = world.shieldJolt / SHIELD_JOLT_STEPS;
@@ -91,7 +93,7 @@ function drawHud(ctx: Ctx, world: World, highScore: number): void {
   const { loadout } = world;
   drawText(ctx, `SCORE ${String(world.score).padStart(6, '0')}`, 6, 8);
   drawText(ctx, `HI ${String(highScore).padStart(6, '0')}`, UI_WIDTH / 2, 8, '#ffe45c', 8, 'center');
-  drawText(ctx, `PIGS ${world.lives}  ${world.stageTitle}`, UI_WIDTH - 6, 8, '#ffffff', 8, 'right');
+  drawText(ctx, `${HEROES[world.hero].plural} ${world.lives}  ${world.stageTitle}`, UI_WIDTH - 6, 8, '#ffffff', 8, 'right');
 
   ctx.fillStyle = '#240a3f';
   ctx.fillRect(0, UI_PLAY_HEIGHT, UI_WIDTH, HUD_HEIGHT);
@@ -111,8 +113,8 @@ function drawHud(ctx: Ctx, world: World, highScore: number): void {
     ctx.fillRect(x + 4, UI_PLAY_HEIGHT + 3, slot - 8, (HUD_HEIGHT - 4) * 0.35);
     // Blank label means maxed out or already in use.
     if (isAvailable(loadout, power)) {
-      drawPowerIcon(ctx, power, x + 13, middle, world.tick);
-      drawText(ctx, power.toUpperCase(), x + slot / 2 + 7, middle + 0.5, selected ? '#240a3f' : '#e3c8ff', 8, 'center', false);
+      drawPowerIcon(ctx, power, world.hero, x + 13, middle, world.tick);
+      drawText(ctx, powerLabel(power, world.hero), x + slot / 2 + 7, middle + 0.5, selected ? '#240a3f' : '#e3c8ff', 8, 'center', false);
     }
   });
 }
@@ -276,13 +278,13 @@ function drawStar(ctx: Ctx, x: number, y: number, size: number, turn: number, co
   ctx.fill();
 }
 
-function drawVictory(ctx: Ctx, boss: Boss, finale = false): void {
+function drawVictory(ctx: Ctx, boss: Boss, hero: Hero, finale = false): void {
   const { defeated = 0, final, fight } = boss;
   const size = 26 * Math.min(1, defeated / 10) * (1 + Math.sin(defeated * 0.25) * 0.05);
   const left = FIGHTS_PER_LEVEL - fight;
   const [title, reward] = final
     ? [finale ? 'YOU DID IT!!!' : 'BOSS DEFEATED!', finale ? '+20000 POINTS' : '+10000 POINTS']
-    : [`${fight} DOWN, ${left} TO GO!`, '+2000 POINTS AND A BONUS PIG'];
+    : [`${fight} DOWN, ${left} TO GO!`, `+2000 POINTS AND A BONUS ${HEROES[hero].name}`];
   const color = PARTY[Math.floor(defeated / 8) % PARTY.length];
   drawText(ctx, title, UI_WIDTH * 0.4, 82, color, Math.max(1, size), 'center');
   if (defeated > 15) drawText(ctx, reward, UI_WIDTH * 0.4, 106, '#ffffff', 10, 'center');
@@ -300,7 +302,7 @@ export function drawWorld(ctx: Ctx, world: World, highScore: number): void {
   }
 
   if (world.cheering > 0) drawCheer(ctx, CHEER_STEPS - world.cheering, world.cheering);
-  if (boss?.defeated !== undefined) drawVictory(ctx, boss, world.stage.finale);
+  if (boss?.defeated !== undefined) drawVictory(ctx, boss, world.hero, world.stage.finale);
   if (boss) drawBossHealth(ctx, boss, world.stage.finale);
   if (boss && isBossTalking(boss)) drawBossLine(ctx, boss, world.stage.finale);
   if (world.announcing > 0 && !boss) {

@@ -1,6 +1,6 @@
 # Shootergame
 
-A side-scrolling shooter for the browser, in the spirit of *Gradius*, starring a flying pig. TypeScript and Canvas 2D, with no game engine and no runtime dependencies. All art and sound is generated in code.
+A side-scrolling shooter for the browser, in the spirit of *Gradius*, starring a flying pig, cow or chicken. TypeScript and Canvas 2D, with no game engine and no runtime dependencies. All art and sound is generated in code.
 
 ## Run it
 
@@ -25,7 +25,7 @@ npm run build    # type-check and build to dist/
 
 ## How it plays
 
-- You are a flying pig throwing hamburgers at grumpy fruit and vegetables.
+- Choose a flying pig, cow or chicken, then throw hamburgers at grumpy fruit and vegetables. The heroes look different but play the same, and their helpers are piglets, calves or chicks.
 - Pineapples, golden butterflies, takeout boxes, and formations you wipe out completely, drop star tokens.
 - Every token upgrades your burger: plain, then bacon, then bacon and cheese, then loaded with vegetables, and finally loaded with french fries flying out at 45 degrees.
 - Tokens also move the highlight along the power meter: turbo (burgers come out and fly faster), rings (onion rings that roll along the ground), piglet (a helper that copies your weapons) and shield. Press the power-up button to buy the highlighted one.
@@ -42,7 +42,7 @@ npm run build    # type-check and build to dist/
 | --- | --- |
 | `src/main.ts` | Canvas setup and wiring |
 | `src/config.ts` | Resolution, scroll speed, lives |
-| `src/engine/` | Fixed-timestep loop, keyboard/gamepad/touch input, screen layout, synthesised sound effects and music (`song.ts` has the tunes: a march, and a spooky one for boss fights) |
+| `src/engine/` | Fixed-timestep loop, keyboard/gamepad/touch input, screen layout, synthesised sound effects and music (`song.ts` has the tunes, a march and a spooky one for boss fights; `orchestra.ts` plays them) |
 | `src/game/game.ts` | Title, playing, paused and game-over screens |
 | `src/game/win.ts` | The party for beating the last boss |
 | `src/game/world.ts` | The simulation: player, enemies, boss, collisions |
@@ -53,6 +53,7 @@ npm run build    # type-check and build to dist/
 | `src/game/art.ts` | Cartoon characters and food, in three styles |
 | `src/game/cheer.ts` | Dad popping up to cheer when a boss is beaten |
 | `src/game/effects.ts` | Shield bubble, turbo trails and other glowing power-up effects |
+| `src/game/heroes.ts`, `select.ts` | The heroes, and the screen for choosing one |
 | `src/game/light.ts` | The lighting that makes the art look shaded or 3D |
 | `src/game/background.ts` | The skies and each level's colours |
 | `src/game/logo.ts` | Title text and its lettering |

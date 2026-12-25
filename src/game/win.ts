@@ -1,9 +1,10 @@
 import { UI_HEIGHT, UI_WIDTH } from '../config';
 import { ART, drawBoss, stamp, useGraphics } from './art';
 import { drawBackground } from './background';
+import type { Hero } from './heroes';
 import { drawLogo, WIN_TITLE } from './logo';
 import { BURGERS } from './powerups';
-import { drawPig, drawText } from './render';
+import { drawHero, drawText } from './render';
 import { STAGES } from './stage';
 import { BOSS_CHANNEL, BOSS_PLATE_X } from './world';
 
@@ -27,7 +28,7 @@ function drawConfetti(ctx: CanvasRenderingContext2D, age: number): void {
 
 /** The party for beating the last boss. `age` counts steps since it began. */
 export function drawWinScreen(
-  ctx: CanvasRenderingContext2D, age: number, score: number, prompt: string | undefined,
+  ctx: CanvasRenderingContext2D, age: number, score: number, hero: Hero, prompt: string | undefined,
 ): void {
   useGraphics(3);
   drawBackground(ctx, age, 'sunset');
@@ -38,7 +39,7 @@ export function drawWinScreen(
   line('FART FEST CHAMPION!', 55, '#ff9fe0', 12);
   line(`SCORE ${String(score).padStart(6, '0')}`, 70, '#ffffff', 9);
 
-  // The pig bounces in a ring of burgers, trailing farts, with piglets either side.
+  // The hero bounces in a ring of burgers, trailing farts, with little ones either side.
   const [x, y] = [UI_WIDTH / 2, 104 - Math.abs(Math.sin(age * 0.08)) * 8];
   for (let i = 0; i < 6; i++) {
     const t = ((age + i * 10) % 60) / 60;
@@ -50,9 +51,9 @@ export function drawWinScreen(
     const angle = age * 0.02 + (i / 8) * Math.PI * 2;
     stamp(ctx, ART.burgers[i % BURGERS.length], x + Math.cos(angle) * 122, 104 + Math.sin(angle) * 20, 0.9, Math.sin(age * 0.05 + i) * 0.3);
   }
-  drawPig(ctx, x, y, age, 1.5);
-  drawPig(ctx, x - 62, 108 - Math.abs(Math.sin(age * 0.1)) * 7, age + 6, 0.8);
-  drawPig(ctx, x + 62, 108 - Math.abs(Math.cos(age * 0.1)) * 7, age + 12, 0.8);
+  drawHero(ctx, hero, x, y, age, 1.5);
+  drawHero(ctx, hero, x - 62, 108 - Math.abs(Math.sin(age * 0.1)) * 7, age + 6, 0.8);
+  drawHero(ctx, hero, x + 62, 108 - Math.abs(Math.cos(age * 0.1)) * 7, age + 12, 0.8);
 
   // The bosses, now toothless, have cheered up and are singing along.
   STAGES.forEach(({ boss }, i) => {

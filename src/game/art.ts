@@ -1,3 +1,4 @@
+import type { Hero } from './heroes';
 import { inflate, shadeRound, withShadow } from './light';
 import { BURGERS } from './powerups';
 import type { BossName } from './bosses';
@@ -109,7 +110,7 @@ function line(c: Ctx, color: string, width: number, path: () => void): void {
   c.restore();
 }
 
-// --- pig ---
+// --- heroes ---
 
 /** Soft ear with the tip folded forward. */
 function ear(c: Ctx, x: number, y: number, tilt: number): void {
@@ -125,7 +126,9 @@ function ear(c: Ctx, x: number, y: number, tilt: number): void {
   c.restore();
 }
 
-function pig(wing: 'up' | 'down'): Drawing {
+type Wing = 'up' | 'down';
+
+function pig(wing: Wing): Drawing {
   return (c) => {
     line(c, INK, 2.4, () => { c.moveTo(-13, 0); c.bezierCurveTo(-19, 1, -18, -6, -15, -4); });
     line(c, '#ff86bd', 1.3, () => { c.moveTo(-13, 0); c.bezierCurveTo(-19, 1, -18, -6, -15, -4); });
@@ -143,17 +146,91 @@ function pig(wing: 'up' | 'down'): Drawing {
     oval(c, INK, 13.2, -0.6, 0.5, 1, false);
     oval(c, INK, 14.9, -0.6, 0.5, 1, false);
     line(c, INK, 0.9, () => c.arc(9, 1.8, 2.6, 0.3, Math.PI * 0.75));
-    // Fluffy wing, hinged at the shoulder.
-    c.translate(-4, -2);
-    c.rotate(wing === 'up' ? 0.35 : -0.75);
-    shape(c, '#ffffff', () => {
-      c.moveTo(3, 1);
-      c.quadraticCurveTo(1, -11, -9, -11);
-      c.quadraticCurveTo(-8, -8.5, -9.5, -7);
-      c.quadraticCurveTo(-7, -5.5, -8, -3.5);
-      c.quadraticCurveTo(-5.5, -2.5, -5.5, 0);
-      c.quadraticCurveTo(-1, 3.5, 3, 1);
-    });
+    flapping(c, wing, '#ffffff');
+  };
+}
+
+/** Fluffy wing, hinged at the shoulder. */
+function flapping(c: Ctx, wing: Wing, color: string): void {
+  c.translate(-4, -2);
+  c.rotate(wing === 'up' ? 0.35 : -0.75);
+  shape(c, color, () => {
+    c.moveTo(3, 1);
+    c.quadraticCurveTo(1, -11, -9, -11);
+    c.quadraticCurveTo(-8, -8.5, -9.5, -7);
+    c.quadraticCurveTo(-7, -5.5, -8, -3.5);
+    c.quadraticCurveTo(-5.5, -2.5, -5.5, 0);
+    c.quadraticCurveTo(-1, 3.5, 3, 1);
+  });
+}
+
+function cow(wing: Wing): Drawing {
+  const [hide, patch, pink] = ['#fff6ea', '#5b4256', '#ffb3c4'];
+  return (c) => {
+    const tail = () => { c.moveTo(-13, 0); c.bezierCurveTo(-18, 0, -17, 4, -18, 7); };
+    line(c, INK, 2.6, tail);
+    line(c, hide, 1.3, tail);
+    oval(c, patch, -18, 8, 1.7, 2.4);
+    for (const x of [-9, -4.5, 1, 5]) {
+      shape(c, hide, () => c.roundRect(x - 1.7, 6, 3.5, 5.4, 1));
+      shape(c, patch, () => c.roundRect(x - 1.7, 9.4, 3.5, 2.2, 0.8));
+    }
+    oval(c, pink, -5.6, 9, 3.2, 2.2);
+    oval(c, hide, -3, 1.5, 11.5, 8.3);
+    oval(c, patch, -10, -0.4, 2.8, 3.9, false, 0.3);
+    oval(c, patch, 0.2, 5.4, 3.6, 2.6, false, -0.2);
+    oval(c, patch, -4.6, 6.6, 1.5, 1.2, false);
+    // Horns first, so the head overlaps them.
+    for (const [x, lean] of [[3.6, -1], [9.6, 1]]) {
+      shape(c, '#ffe2a0', () => {
+        c.moveTo(x - 1.7, -7);
+        c.quadraticCurveTo(x - 1.4 + lean, -11, x + lean * 2.6, -13.2);
+        c.quadraticCurveTo(x + 2.2 + lean, -10, x + 1.7, -7);
+        c.closePath();
+      });
+    }
+    oval(c, patch, -0.8, -5.6, 3.6, 2, true, 0.35);
+    oval(c, hide, 7, -2.6, 7, 7);
+    oval(c, patch, 4, -4.4, 2.9, 3.6, false, 0.3);
+    oval(c, '#ffffff', 8.4, -4.8, 2.1, 2.6);
+    oval(c, INK, 9.2, -4.5, 1, 1.4, false);
+    oval(c, '#ffffff', 9.5, -5.1, 0.4, 0.4, false);
+    oval(c, pink, 11.4, 1.4, 5.2, 3.7);
+    oval(c, INK, 10.4, 0.3, 0.6, 0.9, false);
+    oval(c, INK, 13.8, 0.3, 0.6, 0.9, false);
+    line(c, INK, 0.9, () => c.arc(11.6, 1.2, 2.6, 0.35, Math.PI * 0.75));
+    flapping(c, wing, '#ffffff');
+  };
+}
+
+function chicken(wing: Wing): Drawing {
+  const [feather, red, orange] = ['#ffd34f', '#f0433f', '#ff9326'];
+  return (c) => {
+    for (const [tilt, color] of [[0.95, '#f29a2e'], [0.5, '#ffb93b'], [0.05, '#f29a2e']] as const) {
+      oval(c, color, -13.5 - Math.cos(tilt) * 1.5, -1 - Math.sin(tilt) * 5, 5.4, 2.3, true, tilt);
+    }
+    // Feet tucked back in flight.
+    for (const x of [-6, 0]) {
+      const leg = () => {
+        c.moveTo(x, 9); c.lineTo(x - 2, 13);
+        c.moveTo(x - 4.6, 12.6); c.lineTo(x - 2, 13); c.lineTo(x - 3.4, 15.4);
+        c.moveTo(x - 2, 13); c.lineTo(x + 0.6, 14.8);
+      };
+      line(c, INK, 2.6, leg);
+      line(c, orange, 1.2, leg);
+    }
+    for (const [x, y, r] of [[4, -10.4, 2], [7, -12, 2.4], [10, -10.6, 2]]) oval(c, red, x, y, r, r * 1.15);
+    oval(c, feather, -3, 1.8, 11.5, 8.6);
+    oval(c, '#ffeaa0', -2, 5.6, 7, 3, false);
+    polygon(c, orange, [[12, -5.4], [18.6, -2.6], [12, -0.6]]);
+    line(c, INK, 0.8, () => { c.moveTo(12.6, -2.8); c.lineTo(16.6, -2.7); });
+    oval(c, red, 12, 2, 1.7, 2.5);
+    oval(c, feather, 7, -3.4, 6.6, 7);
+    oval(c, '#ff9d5c', 5.4, 0, 1.8, 1.2, false);
+    oval(c, '#ffffff', 8.8, -5, 2.1, 2.6);
+    oval(c, INK, 9.6, -4.7, 1, 1.4, false);
+    oval(c, '#ffffff', 9.9, -5.3, 0.4, 0.4, false);
+    flapping(c, wing, '#fff3c4');
   };
 }
 
@@ -568,8 +645,10 @@ const puff: Drawing = (c) => {
   oval(c, '#e2ffa0', -2.4, -4, 1.6, 1, false, -0.4);
 };
 
+const flyer = (draw: (wing: Wing) => Drawing) => ({ up: sprite(42, 36, draw('up')), down: sprite(42, 36, draw('down')) });
+
 const drawArt = () => ({
-  pig: { up: sprite(42, 36, pig('up')), down: sprite(42, 36, pig('down')) },
+  heroes: { pig: flyer(pig), cow: flyer(cow), chicken: flyer(chicken) } satisfies Record<Hero, unknown>,
   burgers: BURGERS.map((_, level) => sprite(20, 24, burger(level))),
   fry: sprite(14, 5, fry),
   ring: sprite(12, 12, ring),

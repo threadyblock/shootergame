@@ -5,9 +5,11 @@ import { ART, prepareArt, stamp, useGraphics } from './art';
 import { BOSSES } from './bosses';
 import { drawBackground } from './background';
 import { CHEER_SPOKEN } from './cheer';
+import { HERO_NAMES, isHero, type Hero } from './heroes';
 import { drawLogo, TITLE } from './logo';
 import { BURGERS } from './powerups';
-import { drawPig, drawText, drawWorld } from './render';
+import { drawHero, drawText, drawWorld } from './render';
+import { drawSelectScreen, heroAt } from './select';
 import { STAGES } from './stage';
 import { drawWinScreen } from './win';
 import { FIGHTS_PER_LEVEL, World } from './world';
@@ -15,7 +17,12 @@ import { FIGHTS_PER_LEVEL, World } from './world';
 /** Steps before each screen can be dismissed, so a frantic tap doesn't skip it. */
 const GAME_OVER_HOLD = 45;
 const WIN_HOLD = 120;
+/** Steps before a hero can be picked, so a double tap on the title doesn't pick one. */
+const SELECT_HOLD = 20;
+/** Steps the chosen hero celebrates before play starts. */
+const CHOSEN_HOLD = 45;
 const HIGH_SCORE_KEY = 'shootergame.highScore';
+const HERO_KEY = 'shootergame.hero';
 
 function loadHighScore(): number {
   try {
@@ -25,18 +32,31 @@ function loadHighScore(): number {
   }
 }
 
-function saveHighScore(score: number): void {
+function loadHero(): Hero {
   try {
-    localStorage.setItem(HIGH_SCORE_KEY, String(score));
+    const saved = localStorage.getItem(HERO_KEY);
+    return isHero(saved) ? saved : 'pig';
   } catch {
-    // Playing without a saved high score is fine.
+    return 'pig';
   }
 }
 
-/** Title -> playing <-> paused -> game over -> title. Beating the last boss shows the win screen, then play goes on. */
+function save(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Playing without anything saved is fine.
+  }
+}
+
+/** Title -> hero select -> playing <-> paused -> game over -> title. Beating the last boss shows the win screen, then play goes on. */
 export class Game {
-  screen: 'title' | 'playing' | 'paused' | 'gameover' | 'won' = 'title';
+  screen: 'title' | 'select' | 'playing' | 'paused' | 'gameover' | 'won' = 'title';
   world = new World(STAGES);
+  private hero = loadHero();
+  /** When the select screen appeared, and when a hero was picked on it. */
+  private selectingAt = 0;
+  private chosenAt?: number;
   private highScore = loadHighScore();
   private tick = 0;
   /** When the game was last over or won. */
@@ -65,9 +85,13 @@ export class Game {
     switch (this.screen) {
       case 'title':
         if (input.pressed('start') || input.pressed('fire')) {
-          this.world = new World(STAGES);
-          this.screen = 'playing';
+          this.screen = 'select';
+          this.selectingAt = this.tick;
+          this.chosenAt = undefined;
         }
+        break;
+      case 'select':
+        this.stepSelect();
         break;
       case 'paused':
         if (input.pressed('start')) this.screen = 'playing';
@@ -101,13 +125,39 @@ export class Game {
         this.highScore = Math.max(this.highScore, this.world.score);
         const won = this.world.loop > loop;
         if (won || this.world.gameOver) {
-          saveHighScore(this.highScore);
+          save(HIGH_SCORE_KEY, String(this.highScore));
           this.endedAt = this.tick;
           this.screen = won ? 'won' : 'gameover';
         }
         break;
       }
     }
+  }
+
+  /** Arrows and Enter, or a tap or click on a card. */
+  private stepSelect(): void {
+    const { input } = this;
+    if (this.chosenAt !== undefined) {
+      if (this.tick - this.chosenAt < CHOSEN_HOLD) return;
+      this.world = new World(STAGES);
+      this.world.hero = this.hero;
+      this.screen = 'playing';
+      return;
+    }
+    if (this.tick - this.selectingAt < SELECT_HOLD) return;
+    const turn = Number(input.pressed('right')) - Number(input.pressed('left'));
+    if (turn) {
+      this.hero = HERO_NAMES[(HERO_NAMES.indexOf(this.hero) + turn + HERO_NAMES.length) % HERO_NAMES.length];
+      this.audio.play('token');
+    }
+    const tapped = input.point && heroAt(input.point);
+    if (tapped) this.hero = tapped;
+    // A tap also counts as Start, but it should only choose if it lands on a card.
+    else if (input.point || !(input.pressed('start') || input.pressed('fire'))) return;
+    this.chosenAt = this.tick;
+    this.audio.play('power');
+    this.audio.play('toot');
+    save(HERO_KEY, this.hero);
   }
 
   render(ctx: CanvasRenderingContext2D): void {
@@ -123,20 +173,24 @@ export class Game {
       drawLogo(ctx, names, UI_WIDTH / 2, 9, 1.5, false);
       drawLogo(ctx, event, UI_WIDTH / 2, 38, 2.7, true);
       drawLogo(ctx, year, UI_WIDTH / 2, 78, 2.3, true);
-      drawPig(ctx, 76, 90 + bob, this.tick, 1.5);
+      drawHero(ctx, this.hero, 76, 90 + bob, this.tick, 1.5);
       stamp(ctx, ART.burgers[BURGERS.length - 1], UI_WIDTH - 76, 90 - bob, 1.9, Math.sin(this.tick * 0.03) * 0.2);
       if (this.tick % 60 < 40) line(touch ? 'TAP TO START' : 'PRESS ENTER', 122, '#ffffff', 10);
       const help = touch
-        ? ['DRAG ANYWHERE TO MOVE', 'YOUR PIG THROWS BURGERS BY ITSELF', 'TAP THE ROUND BUTTON TO POWER UP']
+        ? ['DRAG ANYWHERE TO MOVE', 'BURGERS THROW THEMSELVES', 'TAP THE ROUND BUTTON TO POWER UP']
         : ['MOVE  ARROWS / WASD', 'THROW  SPACE / Z     POWER UP  X / SHIFT', 'PAUSE  P / ENTER    MUTE  M'];
       help.forEach((text, i) => line(text, 142 + i * 12, '#ffffff'));
       line(`HI ${String(this.highScore).padStart(6, '0')}`, 190);
       return;
     }
+    if (this.screen === 'select') {
+      drawSelectScreen(ctx, this.tick, this.hero, touch, this.chosenAt === undefined ? undefined : this.tick - this.chosenAt);
+      return;
+    }
     if (this.screen === 'won') {
       const age = this.tick - this.endedAt;
       const prompt = `${touch ? 'TAP' : 'PRESS ENTER'} FOR LEVEL ${this.world.level}`;
-      drawWinScreen(ctx, age, this.world.score, age > WIN_HOLD ? prompt : undefined);
+      drawWinScreen(ctx, age, this.world.score, this.world.hero, age > WIN_HOLD ? prompt : undefined);
       return;
     }
     drawWorld(ctx, this.world, this.highScore);

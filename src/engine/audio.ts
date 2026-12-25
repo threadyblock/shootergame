@@ -1,6 +1,7 @@
 import type { SoundName } from '../game/types';
+import { record } from './orchestra';
 import { TUNES, type TuneName } from './song';
-import { fart, playNote, tone } from './synth';
+import { fart, tone } from './synth';
 
 type Effect = (ctx: BaseAudioContext, out: AudioNode, at: number) => void;
 
@@ -21,8 +22,6 @@ const EFFECTS: Record<SoundName, Effect> = {
 };
 
 const MUSIC_VOLUME = 0.5;
-/** How far ahead notes are queued, so a busy frame can't make the music stutter. */
-const LOOKAHEAD = 0.25;
 const MUTE_KEY = 'shootergame.muted';
 
 function loadMuted(): boolean {
@@ -37,13 +36,27 @@ export class Audio {
   muted = loadMuted();
   private output?: { ctx: AudioContext; master: GainNode; music: GainNode };
   private musicOn = false;
+  /** Tunes appear here once the orchestra has recorded them. */
+  private recordings: Partial<Record<TuneName, AudioBuffer>> = {};
+  /** The tune being played, or the last one if the music is paused. */
   private tune: TuneName = 'march';
-  /** Where each tune has got to. */
+  /** Seconds into each tune to start from. */
   private position: Record<TuneName, number> = { march: 0, spooky: 0 };
-  /** Carries the current tune's notes, so they can be cut off when it changes. */
-  private tuneOutput?: GainNode;
-  private nextStepAt = 0;
+  private playing?: { source: AudioBufferSourceNode; amp: GainNode; startedAt: number };
   private speech?: SpeechSynthesisUtterance;
+
+  constructor() {
+    // Let the title screen appear first.
+    setTimeout(() => void this.recordTunes(), 100);
+  }
+
+  private async recordTunes(): Promise<void> {
+    try {
+      for (const name of ['march', 'spooky'] as const) this.recordings[name] = await record(TUNES[name]);
+    } catch (error) {
+      console.warn('No music:', error); // The game is still fine without it.
+    }
+  }
 
   /** Browsers only allow audio after a user gesture, so call this from one. */
   unlock(): void {
@@ -117,44 +130,48 @@ export class Audio {
     this.output.music.gain.setTargetAtTime(volume, this.output.ctx.currentTime, 0.03);
   }
 
-  /** Fade out the old tune, including notes already queued, and start the new one straight away. */
-  private changeTune(name: TuneName): void {
+  private startTune(buffer: AudioBuffer): void {
+    const { ctx, music } = this.output!;
+    const amp = ctx.createGain();
+    amp.connect(music);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(amp);
+    source.start(0, this.position[this.tune]);
+    this.playing = { source, amp, startedAt: ctx.currentTime };
+  }
+
+  /** Fade out quickly, remembering the place. */
+  private stopTune(): void {
+    if (!this.playing) return;
     const { ctx } = this.output!;
-    const old = this.tuneOutput;
-    if (old) {
-      old.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
-      setTimeout(() => old.disconnect(), 1000);
-    }
-    this.tuneOutput = undefined;
-    this.tune = name;
-    this.nextStepAt = 0;
-    // The march picks up where it left off, but a boss always gets the full entrance.
-    if (name === 'spooky') this.position.spooky = 0;
+    const { source, amp, startedAt } = this.playing;
+    amp.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
+    source.stop(ctx.currentTime + 0.5);
+    this.position[this.tune] = (this.position[this.tune] + ctx.currentTime - startedAt) % source.buffer!.duration;
+    this.playing = undefined;
   }
 
   /** Call every step with the tune to play, and whether to play it or hold it paused. */
   updateMusic(tune: TuneName, on: boolean): void {
     if (!this.output || this.output.ctx.state !== 'running') return;
-    const { ctx, music } = this.output;
-    const now = ctx.currentTime;
     if (on !== this.musicOn) {
       this.musicOn = on;
-      if (!on) this.stopSpeaking();
+      if (!on) {
+        this.stopSpeaking();
+        this.stopTune();
+      }
       this.fadeMusic();
     }
     if (!on) return;
-    if (tune !== this.tune) this.changeTune(tune);
-    if (!this.tuneOutput) {
-      this.tuneOutput = ctx.createGain();
-      this.tuneOutput.connect(music);
+    if (tune !== this.tune) {
+      this.stopTune();
+      this.tune = tune;
+      // The march picks up where it left off, but a boss always gets the full entrance.
+      if (tune === 'spooky') this.position.spooky = 0;
     }
-    const { steps, stepSeconds } = TUNES[tune];
-    // Also skips forward after a long stall instead of playing the backlog at once.
-    if (this.nextStepAt < now) this.nextStepAt = now + 0.05;
-    while (this.nextStepAt < now + LOOKAHEAD) {
-      for (const note of steps[this.position[tune]]) playNote(ctx, this.tuneOutput, this.nextStepAt, note, stepSeconds);
-      this.position[tune] = (this.position[tune] + 1) % steps.length;
-      this.nextStepAt += stepSeconds;
-    }
+    const recording = this.recordings[tune];
+    if (!this.playing && recording) this.startTune(recording);
   }
 }

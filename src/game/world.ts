@@ -3,6 +3,7 @@ import {
 } from '../config';
 import type { InputState } from '../engine/input';
 import { BOSSES } from './bosses';
+import { HEROES, type Hero } from './heroes';
 import { activatePowerUp, BURGERS, collectToken, loseUpgrades, newLoadout, turboBoost, SHIELD_HITS } from './powerups';
 import { JUICE, lookFor } from './cast';
 import { lastCheckpoint, terrainAt, type Spawn, type Stage } from './stage';
@@ -105,6 +106,8 @@ export class World {
   announcing = ANNOUNCE_STEPS;
   /** Steps left of the sweep that upgrades the graphics. */
   upgrading = 0;
+  /** Who the player is. Only changes how things look and what they're called. */
+  hero: Hero = 'pig';
   /** Steps left of the shield bubble wobbling. */
   shieldJolt = 0;
   /** Steps left of Dad cheering. */
@@ -340,7 +343,7 @@ export class World {
   }
 
   private killPlayer(): void {
-    this.explode(this.player.x, this.player.y, 40, '#ff9ecb');
+    this.explode(this.player.x, this.player.y, 40, HEROES[this.hero].splat);
     this.sounds.push('death');
     loseUpgrades(this.loadout);
     this.lives--;
