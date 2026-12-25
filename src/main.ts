@@ -1,6 +1,7 @@
 import { HEIGHT, WIDTH } from './config';
 import { Audio } from './engine/audio';
 import { Input } from './engine/input';
+import { placeGame, type Rect } from './engine/layout';
 import { startLoop } from './engine/loop';
 import { TouchControls } from './engine/touch';
 import { Game } from './game/game';
@@ -9,19 +10,46 @@ import { isAvailable, METER } from './game/powerups';
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const ctx = canvas.getContext('2d')!;
 
+/** The host may add a badge as an iframe in the bottom-right corner (Netlify's free plan does). */
+const findBadge = () => document.querySelector<HTMLElement>('body > iframe');
+
+/** The window minus any notch or rounded corners, which the page sets as body padding. */
+function safeArea(): Rect {
+  const { paddingLeft, paddingTop, paddingRight, paddingBottom } = getComputedStyle(document.body);
+  return {
+    left: parseFloat(paddingLeft),
+    top: parseFloat(paddingTop),
+    right: innerWidth - parseFloat(paddingRight),
+    bottom: innerHeight - parseFloat(paddingBottom),
+  };
+}
+
 /** Draw at the display's real resolution so text is sharp, keeping the 16:9 game area. */
 function resize(): void {
-  const cssScale = Math.min(innerWidth / WIDTH, innerHeight / HEIGHT);
-  const scale = Math.max(1, cssScale * devicePixelRatio);
-  canvas.style.width = `${WIDTH * cssScale}px`;
-  canvas.style.height = `${HEIGHT * cssScale}px`;
+  const badge = findBadge()?.getBoundingClientRect();
+  const place = placeGame(safeArea(), WIDTH / HEIGHT, badge?.width && badge.height ? badge : undefined);
+  const scale = Math.max(1, (place.width / WIDTH) * devicePixelRatio);
+  canvas.style.left = `${place.x}px`;
+  canvas.style.top = `${place.y}px`;
+  canvas.style.width = `${place.width}px`;
+  canvas.style.height = `${place.height}px`;
   canvas.width = Math.round(WIDTH * scale);
   canvas.height = Math.round(HEIGHT * scale);
   ctx.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
   ctx.imageSmoothingEnabled = false;
 }
 addEventListener('resize', resize);
-resize();
+
+// The badge loads after the game and can change size, so refit whenever it does.
+const badgeSize = new ResizeObserver(resize);
+function watchBadge(): void {
+  badgeSize.disconnect();
+  const badge = findBadge();
+  if (badge) badgeSize.observe(badge);
+  resize();
+}
+new MutationObserver(watchBadge).observe(document.body, { childList: true });
+watchBadge();
 
 const audio = new Audio();
 addEventListener('keydown', () => audio.unlock());

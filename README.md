@@ -37,7 +37,7 @@ npm run build    # type-check and build to dist/
 | --- | --- |
 | `src/main.ts` | Canvas setup and wiring |
 | `src/config.ts` | Resolution, scroll speed, lives |
-| `src/engine/` | Fixed-timestep loop, keyboard/gamepad/touch input, synth audio |
+| `src/engine/` | Fixed-timestep loop, keyboard/gamepad/touch input, screen layout, synth audio |
 | `src/game/game.ts` | Title, playing, paused and game-over screens |
 | `src/game/world.ts` | The simulation: player, enemies, boss, collisions |
 | `src/game/stage.ts` | Level data: terrain, enemy waves, checkpoints |

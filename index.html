@@ -7,12 +7,16 @@
     <link rel="icon" href="data:," />
     <style>
       html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-      body { display: grid; place-items: center; }
+      /* Not used for layout: main.ts reads this to keep the game clear of notches. */
+      body {
+        box-sizing: border-box;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      }
       html, body {
         touch-action: none; overscroll-behavior: none;
         user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
       }
-      canvas { image-rendering: pixelated; display: block; }
+      canvas { image-rendering: pixelated; position: fixed; }
 
       [hidden] { display: none !important; }
       #touch div { position: fixed; box-sizing: border-box; font: bold 12px ui-monospace, Menlo, Consolas, monospace; }
